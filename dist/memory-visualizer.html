@@ -7,7 +7,7 @@
   no internet connection and no install.
 
   Source: the os-memory-visualizer repository.
-  Built from commit 0c4ccc8 (2026-11-29) with tools/build.js.
+  Built from commit 23c1f56 (2026-11-29) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en">
@@ -18,38 +18,40 @@
 <title>Memory Allocation Visualizer</title>
 <style>
 :root {
-  --bg: #f6f6f4;
-  --panel: #ffffff;
+  --bg: #fbfbfa;
   --text: #1d1f21;
-  --muted: #5b6066;
-  --line: #d4d6d9;
+  --muted: #62676d;
+  --line: #dcdee1;
+  --edge: #3d4146;
+  --field: #ffffff;
+  --soft: #eef1f5;
   --accent: #1f5fbf;
   --accent-text: #ffffff;
   --os: #8a9099;
   --free: #ffffff;
-  --free-stripe: #e3e5e8;
+  --free-stripe: #e6e8eb;
   --check: #b26b00;
   --chosen: #11803a;
   --error: #b3261e;
-  --focus: #1f5fbf;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17191c;
-    --panel: #212428;
     --text: #e8e9eb;
-    --muted: #a3a8ae;
-    --line: #3a3f45;
+    --muted: #a0a5ab;
+    --line: #34393f;
+    --edge: #8b9096;
+    --field: #202327;
+    --soft: #242a33;
     --accent: #6ea2ff;
     --accent-text: #0d1117;
     --os: #5c636c;
-    --free: #2a2e33;
-    --free-stripe: #343940;
+    --free: #212428;
+    --free-stripe: #2c3035;
     --check: #f0a63a;
     --chosen: #4cc47a;
     --error: #ff8a80;
-    --focus: #6ea2ff;
   }
 }
 
@@ -59,7 +61,7 @@ html { -webkit-text-size-adjust: 100%; }
 
 body {
   margin: 0;
-  padding: 0 16px 32px;
+  padding: 0 16px 48px;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -67,78 +69,59 @@ body {
   line-height: 1.5;
 }
 
-main, .page-head { max-width: 1100px; margin: 0 auto; }
+main { max-width: 960px; margin: 0 auto; }
 
-h1 { font-size: 1.6rem; margin: 24px 0 4px; }
-h2 { font-size: 1.1rem; margin: 0 0 8px; }
-p { margin: 0 0 8px; }
-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.92em; }
+h1 { font-size: 1.5rem; line-height: 1.25; margin: 32px 0 4px; }
+h2, summary { font-size: 1rem; font-weight: 600; }
+h2 { margin: 0 0 8px; }
+p { margin: 0 0 4px; }
+code, kbd { font-family: ui-monospace, Menlo, Consolas, monospace; }
+code, kbd { font-size: 0.9em; }
+kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
 a { color: var(--accent); }
 
-.small { font-size: 0.9rem; color: var(--muted); }
-.visually-hidden {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
-  margin: 16px 0;
-}
+.lede { color: var(--muted); margin-bottom: 24px; }
+.hint { font-size: 0.875rem; color: var(--muted); margin-bottom: 8px; max-width: 70ch; }
 
 /* Form controls */
 
-label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9rem; color: var(--muted); }
-label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
+label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.875rem; }
 
 input, select, textarea, button {
   font: inherit;
+  font-size: 0.95rem;
   color: var(--text);
-  background: var(--panel);
+  background: var(--field);
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-input, select { padding: 6px 8px; min-height: 38px; }
-input[type="number"] { width: 7em; }
+input, select { padding: 6px 8px; min-height: 36px; }
+input[type="number"] { width: 6.5em; }
 textarea {
+  display: block;
   width: 100%;
   padding: 8px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   line-height: 1.45;
   resize: vertical;
 }
-button {
-  padding: 6px 14px;
-  min-height: 38px;
-  cursor: pointer;
-}
+button { padding: 6px 14px; min-height: 36px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
-button:disabled { opacity: 0.45; cursor: default; }
-button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; min-width: 84px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.setup { display: flex; flex-wrap: wrap; gap: 12px 16px; }
-
-/* Step controls */
-
-.step-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
-.step-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
-.step-label { margin: 0; font-weight: 600; }
-#score { margin: 0; }
-.guess { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
-.guess input { min-height: 0; margin: 0; }
+.setup { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 
 /* The memory bar */
 
-.memory { position: relative; padding-bottom: 28px; }
+.memory { position: relative; padding-bottom: 24px; }
 .memory-bar {
   position: relative;
-  height: 76px;
-  border: 1px solid var(--text);
+  height: 72px;
+  border: 1px solid var(--edge);
   border-radius: 4px;
   overflow: hidden;
   background: var(--free);
@@ -148,8 +131,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   top: 0;
   bottom: 0;
   min-width: 2px;
+  min-height: 0;
   border: 0;
-  border-right: 1px solid var(--text);
+  border-right: 1px solid var(--edge);
   border-radius: 0;
   padding: 0;
   margin: 0;
@@ -162,251 +146,244 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   line-height: 1.2;
   color: #1d1f21;
   white-space: nowrap;
-  min-height: 0;
 }
 .block.last { border-right: 0; }
 .block .name { font-weight: 700; }
-.block .size { font-size: 0.78rem; }
+.block .size { font-size: 0.75rem; }
 .block.hole {
   background: repeating-linear-gradient(135deg, var(--free), var(--free) 6px, var(--free-stripe) 6px, var(--free-stripe) 12px);
   color: var(--muted);
 }
+.block.hole .name { font-weight: 400; }
 .block.os { background: var(--os); color: #ffffff; }
 .block.job { cursor: pointer; }
 .block.job:hover { filter: brightness(1.08); }
 .block.placed { box-shadow: inset 0 0 0 3px var(--text); }
-.block.pickable {
-  cursor: pointer;
-  box-shadow: inset 0 0 0 3px var(--chosen);
-  color: var(--text);
-  font-weight: 600;
-}
+.block.pickable { cursor: pointer; box-shadow: inset 0 0 0 3px var(--chosen); color: var(--text); }
+.block.pickable .name { font-weight: 600; }
 .block.pickable:hover { background: var(--chosen); color: var(--accent-text); }
+.block.tight .size, .block.tiny .name, .block.tiny .size { display: none; }
+
 .badge {
-  position: absolute;
-  top: 3px;
-  left: 3px;
+  display: inline-block;
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
   border-radius: 9px;
   background: var(--check);
-  color: var(--panel);
+  color: var(--bg);
   font-size: 0.7rem;
   font-weight: 700;
   line-height: 18px;
   text-align: center;
 }
 .badge.chosen { background: var(--chosen); }
-.legend .badge { position: static; display: inline-block; }
-.block.tight .size, .block.tiny .name, .block.tiny .size { display: none; }
+.block .badge { position: absolute; top: 3px; left: 3px; }
 
-.addresses { position: absolute; left: 0; right: 0; bottom: 0; height: 24px; font-size: 0.75rem; color: var(--muted); }
-.addresses span { position: absolute; top: 4px; transform: translateX(-50%); }
+.addresses { position: absolute; left: 0; right: 0; bottom: 0; height: 20px; font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.addresses span { position: absolute; top: 2px; transform: translateX(-50%); }
 .addresses span.edge-left { transform: none; }
 .addresses span.edge-right { transform: translateX(-100%); }
 
-.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
-.legend .key { display: inline-flex; align-items: center; gap: 6px; }
-.legend .swatch { width: 14px; height: 14px; border: 1px solid var(--text); display: inline-block; }
-.legend .swatch.hole { background: repeating-linear-gradient(135deg, var(--free), var(--free) 3px, var(--free-stripe) 3px, var(--free-stripe) 6px); }
-.legend .swatch.os { background: var(--os); }
+/* Step controls and what happened in the step */
 
-/* What happened in this step */
+.step-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0 16px; }
+.step-buttons { display: flex; gap: 4px; }
+.step-info { flex: 1 1 auto; display: flex; align-items: center; gap: 16px; }
+.step-label { margin: 0; color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.guess { flex-direction: row; align-items: center; gap: 6px; margin-left: auto; font-size: 0.875rem; color: var(--text); }
+.guess input { min-height: 0; margin: 0; }
+.score { margin: 0; font-size: 0.875rem; color: var(--muted); }
 
-.explain { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; margin-top: 16px; }
-.explanation h3 { font-size: 1rem; margin: 0 0 6px; }
-.explanation ol { margin: 6px 0 8px; padding-left: 22px; }
-.explanation li { margin: 2px 0; }
-.explanation li.small-hole { color: var(--muted); }
-.explanation li.chosen { color: var(--chosen); font-weight: 600; }
-.explanation .prompt { color: var(--chosen); font-weight: 600; }
+.explanation { max-width: 70ch; }
+.explanation h3 { font-size: 1rem; margin: 0 0 4px; }
+.explanation .rule { color: var(--muted); font-size: 0.875rem; }
+.checks { list-style: none; margin: 4px 0 8px; padding: 0; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.checks li { display: flex; align-items: center; gap: 8px; margin: 2px 0; }
+.checks li.too-small { color: var(--muted); }
+.checks li.chosen { color: var(--chosen); font-weight: 600; }
+.explanation .outcome { font-weight: 600; }
+.explanation .prompt { color: var(--accent); font-weight: 600; }
 .explanation .right { color: var(--chosen); font-weight: 600; }
-.explanation .wrong { color: var(--error); font-weight: 600; }
-.explanation .error { color: var(--error); font-weight: 600; }
+.explanation .wrong, .explanation .error { color: var(--error); font-weight: 600; }
+.explanation button { margin-top: 4px; }
 
-.stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; align-content: start; }
-.stats dt { color: var(--muted); }
-.stats dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-
-.add-job {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px;
-  margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
-}
-.add-job > span:first-child { align-self: center; }
-.add-job .small { align-self: center; }
-.add-job input:not([type]) { width: 5em; }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats div { display: flex; gap: 6px; }
+.stats dd { margin: 0; color: var(--text); }
 
 /* Memory over time */
 
-.history { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
+.history-section { margin: 24px 0 16px; }
+.history { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
 .history-row {
   display: grid;
-  grid-template-columns: 12em minmax(0, 1fr);
-  gap: 8px;
+  grid-template-columns: 2.5em 5.5em minmax(0, 1fr);
   align-items: center;
-  padding: 1px 4px;
-  border: 1px solid transparent;
+  padding: 1px 6px;
+  min-height: 0;
+  border: 0;
   border-radius: 4px;
   background: none;
   text-align: left;
-  min-height: 0;
   font-size: 0.8rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
-.history-row.current { border-color: var(--accent); color: var(--text); font-weight: 600; }
-.history-row .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.history-row .mini { position: relative; height: 14px; background: var(--free); border: 1px solid var(--line); }
+.history-row.current { background: var(--soft); color: var(--text); font-weight: 600; }
+.history-row .event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-row .mini { position: relative; height: 12px; background: var(--free); border: 1px solid var(--line); }
 .history-row .mini span { position: absolute; top: 0; bottom: 0; min-width: 1px; }
 .history-row .mini .os { background: var(--os); }
 
-/* Jobs and my policy */
+/* Folded sections */
 
-.two-col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 16px; }
-.errors { color: var(--error); font-size: 0.9rem; margin: 6px 0; }
+details { border-top: 1px solid var(--line); }
+details:last-of-type { border-bottom: 1px solid var(--line); }
+summary { padding: 12px 0; cursor: pointer; }
+details[open] { padding-bottom: 20px; }
+details[open] > summary { margin-bottom: 4px; }
+
+.add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
+.add-job input:not([type]) { width: 5.5em; }
+#random { margin-top: 8px; }
+.errors { color: var(--error); font-size: 0.875rem; margin: 6px 0; }
 .errors:empty { display: none; }
 .errors p { margin: 0 0 4px; }
-#random { margin-top: 8px; }
-#custom-panel.inactive h2::after { content: " (not in use)"; font-weight: 400; color: var(--muted); }
-
-/* Compare */
 
 .table-wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; max-width: 640px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; }
-thead th { font-size: 0.85rem; color: var(--muted); font-weight: 600; vertical-align: bottom; white-space: normal; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; }
+thead th { font-size: 0.8rem; color: var(--muted); font-weight: 600; vertical-align: bottom; white-space: normal; }
 tbody th { font-weight: inherit; }
 tr.current th, tr.current td { font-weight: 700; }
 td.message { text-align: left; white-space: normal; }
 td.best { color: var(--chosen); }
 
-.about p { max-width: 75ch; }
+.about { margin: 0; padding-left: 20px; max-width: 70ch; font-size: 0.95rem; }
+.about li { margin-bottom: 6px; }
 
-@media (max-width: 760px) {
-  .explain, .two-col { grid-template-columns: minmax(0, 1fr); }
-  .history-row { grid-template-columns: 7em minmax(0, 1fr); }
-  .memory-bar { height: 64px; }
-  h1 { font-size: 1.35rem; }
+.footer { margin-top: 24px; font-size: 0.875rem; color: var(--muted); }
+
+@media (max-width: 600px) {
+  h1 { font-size: 1.3rem; margin-top: 24px; }
+  .lede { margin-bottom: 16px; }
+  .setup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-bottom: 20px; }
+  .setup .wide { grid-column: 1 / -1; }
+  .setup input, .setup select { width: 100%; }
+  .memory-bar { height: 60px; }
+  button { padding: 6px 12px; }
 }
 
 @media print {
   body { background: #ffffff; }
-  .step-buttons, .guess, .add-job, #random, #custom-example { display: none; }
-  .panel { break-inside: avoid; }
+  .step-buttons, .guess, details { display: none; }
 }
 </style>
 </head>
 <body>
-<header class="page-head">
-  <h1>Memory Allocation Visualizer</h1>
-  <p>Contiguous allocation with dynamic partitions: every job needs one unbroken block of memory, and the OS can put it in any hole big enough. Step through a list of jobs to see where each policy puts them and how memory breaks into holes over time.</p>
-  <p id="source-link" class="small" hidden></p>
-</header>
-
 <main>
-  <section class="panel" aria-labelledby="setup-title">
-    <h2 id="setup-title">Setup</h2>
-    <div class="setup">
-      <label>Example
-        <select id="preset"></select>
-      </label>
-      <label>Memory size
-        <input id="memory-size" type="number" min="1" max="100000" step="1" inputmode="numeric">
-      </label>
-      <label>Reserved for OS
-        <input id="reserved" type="number" min="0" step="1" inputmode="numeric">
-      </label>
-      <label>Policy
-        <select id="policy">
-          <option value="first">First fit</option>
-          <option value="best">Best fit</option>
-          <option value="worst">Worst fit</option>
-          <option value="next">Next fit</option>
-          <option value="custom">My policy (write your own)</option>
-          <option value="manual">You choose (click a hole)</option>
-        </select>
-      </label>
-      <label>If no hole fits
-        <select id="when-full">
-          <option value="wait">the job waits</option>
-          <option value="remove-oldest">remove the oldest job</option>
-        </select>
-      </label>
-    </div>
-  </section>
+  <header>
+    <h1>Memory Allocation Visualizer</h1>
+    <p class="lede">Contiguous memory allocation, step by step.</p>
+  </header>
 
-  <section class="panel" aria-labelledby="memory-title">
-    <div class="step-bar">
-      <h2 id="memory-title" class="visually-hidden">Memory</h2>
-      <div class="step-buttons">
-        <button type="button" id="to-start" title="Go to the start (Home)">Start</button>
-        <button type="button" id="back" title="Step back (left arrow)">&larr; Back</button>
-        <button type="button" id="next" class="primary" title="Next step (right arrow)">Next &rarr;</button>
-        <button type="button" id="to-end" title="Go to the end (End)">End</button>
-      </div>
-      <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
-      <p id="step-label" class="step-label" aria-live="polite"></p>
-      <p id="score" class="small" hidden></p>
-    </div>
-
-    <div id="memory" class="memory"></div>
-    <div id="legend" class="legend"></div>
-
-    <div class="explain">
-      <div id="explanation" class="explanation"></div>
-      <dl id="stats" class="stats"></dl>
-    </div>
-
-    <form id="add-job" class="add-job">
-      <span>Add a job here:</span>
-      <label>name <input id="add-name" size="4" maxlength="12" autocomplete="off"></label>
-      <label>size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
-      <button type="submit">Add job</button>
-      <span class="small">Click a job in memory to finish it. Both add a line to the job list.</span>
-    </form>
-  </section>
-
-  <div class="two-col">
-    <section class="panel" aria-labelledby="jobs-title">
-      <h2 id="jobs-title">Jobs</h2>
-      <p class="small">One event per line: <code>A 15</code> means job A arrives and needs 15, <code>A done</code> means A finishes. A size alone gets a name for you. Anything after <code>#</code> is a note.</p>
-      <textarea id="workload" rows="14" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
-      <div id="workload-errors" class="errors" role="alert"></div>
-      <button type="button" id="random">Random jobs</button>
-    </section>
-
-    <section class="panel" id="custom-panel" aria-labelledby="custom-title">
-      <h2 id="custom-title">My policy</h2>
-      <p class="small">Write a JavaScript function named <code>choose</code> that picks where each job goes, then choose "My policy" above. It runs only in this page.</p>
-      <label class="inline">Start from
-        <select id="custom-example"></select>
-      </label>
-      <textarea id="custom-source" rows="14" spellcheck="false" aria-label="My policy code"></textarea>
-      <div id="custom-error" class="errors" role="alert"></div>
-    </section>
+  <div class="setup" role="group" aria-label="Setup">
+    <label class="wide">Example
+      <select id="preset"></select>
+    </label>
+    <label>Memory size
+      <input id="memory-size" type="number" min="1" max="100000" step="1" inputmode="numeric">
+    </label>
+    <label>OS reserved
+      <input id="reserved" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label>Policy
+      <select id="policy">
+        <option value="first">First fit</option>
+        <option value="best">Best fit</option>
+        <option value="worst">Worst fit</option>
+        <option value="next">Next fit</option>
+        <option value="custom">My policy</option>
+        <option value="manual">You choose</option>
+      </select>
+    </label>
+    <label>If no hole fits
+      <select id="when-full">
+        <option value="wait">job waits</option>
+        <option value="remove-oldest">remove oldest</option>
+      </select>
+    </label>
   </div>
 
-  <section class="panel" aria-labelledby="history-title">
+  <section aria-label="Memory">
+    <div id="memory" class="memory"></div>
+
+    <div class="step-bar">
+      <div class="step-buttons">
+        <button type="button" id="to-start" title="Go to the start (Home)">Start</button>
+        <button type="button" id="back" title="Step back (left arrow)">Back</button>
+        <button type="button" id="next" class="primary" title="Next step (right arrow)">Next</button>
+        <button type="button" id="to-end" title="Go to the end (End)">End</button>
+      </div>
+      <div class="step-info">
+        <p id="step-label" class="step-label" aria-live="polite"></p>
+        <p id="score" class="score" hidden></p>
+        <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
+      </div>
+    </div>
+
+    <div id="explanation" class="explanation"></div>
+    <dl id="stats" class="stats"></dl>
+  </section>
+
+  <section class="history-section" aria-labelledby="history-title">
     <h2 id="history-title">Memory over time</h2>
-    <p class="small">One row per step. Gaps between colors are holes. Click a row to go to that step.</p>
     <div id="history" class="history"></div>
   </section>
 
-  <section class="panel" aria-labelledby="compare-title">
-    <h2 id="compare-title">Compare policies</h2>
-    <p class="small">The same jobs and settings, run with each policy to the end.</p>
-    <div class="table-wrap"><table id="compare"></table></div>
-  </section>
+  <details id="jobs-panel">
+    <summary>Edit jobs</summary>
+    <form id="add-job" class="add-job">
+      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
+      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <button type="submit">Add job</button>
+    </form>
+    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
+    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
+    <div id="workload-errors" class="errors" role="alert"></div>
+    <button type="button" id="random">Random jobs</button>
+  </details>
 
-  <section class="panel about" aria-labelledby="about-title">
-    <h2 id="about-title">How it works</h2>
-    <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation.</p>
-    <p><strong>Policies.</strong> <em>First fit</em> takes the first hole from the lowest address that fits. <em>Best fit</em> takes the smallest hole that fits. <em>Worst fit</em> takes the largest hole. <em>Next fit</em> works like first fit but starts looking where the last job was put. In every case the job goes at the start of the hole, and a tie goes to the lower address.</p>
-    <p><strong>When nothing fits.</strong> The job either waits in line, or the job that has been in memory longest is removed until the new job fits. Waiting jobs are tried again in arrival order each time a job finishes. A new job that fits goes in right away, even if others are waiting.</p>
-    <p><strong>Guess first.</strong> With a built-in policy, tick <em>Guess first</em> and each time a job arrives, Next stops and asks which hole the policy will put it in. Click a hole, or <em>No hole fits</em> if the job will have to wait or jobs will have to be removed first.</p>
-    <p><strong>Your own policy.</strong> <code>choose(holes, job, info)</code> gets the holes in address order (each with <code>start</code>, <code>size</code>, <code>end</code>), the job (<code>name</code>, <code>size</code>) and <code>info</code> (<code>memorySize</code>, <code>lastEnd</code> where the last placed job ended, and <code>jobs</code> in memory). Return a hole to put the job at its start, an address to put it anywhere inside a hole, or <code>null</code> to not place it.</p>
-  </section>
+  <details>
+    <summary>Compare policies</summary>
+    <p class="hint">The same jobs, run to the end with each policy.</p>
+    <div class="table-wrap"><table id="compare"></table></div>
+  </details>
+
+  <details id="custom-panel">
+    <summary>Write your own policy</summary>
+    <p class="hint">Edit <code>choose</code> below, then pick My policy above. It runs only in this page.</p>
+    <label class="inline">Start from
+      <select id="custom-example"></select>
+    </label>
+    <textarea id="custom-source" rows="12" spellcheck="false" aria-label="My policy code"></textarea>
+    <div id="custom-error" class="errors" role="alert"></div>
+  </details>
+
+  <details>
+    <summary>How it works</summary>
+    <ul class="about">
+      <li>Each job needs one unbroken block. When it finishes, its block becomes a hole and joins any free neighbor.</li>
+      <li><strong>First fit</strong> takes the first hole that fits, <strong>best fit</strong> the smallest, <strong>worst fit</strong> the largest. <strong>Next fit</strong> is first fit starting where the last job ended. Ties go to the lower address.</li>
+      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits.</li>
+      <li>Free memory split into holes too small to use is <strong>external fragmentation</strong>.</li>
+      <li>Keys: <kbd>&rarr;</kbd> next, <kbd>&larr;</kbd> back, <kbd>Home</kbd>, <kbd>End</kbd>.</li>
+    </ul>
+  </details>
+
+  <p id="source-link" class="footer" hidden></p>
 </main>
 
 <script>
@@ -478,30 +455,25 @@ td.best { color: var(--chosen); }
   function noteFor(hole, job) {
     return fits(hole, job) ? `fits, ${hole.size - job.size} left over` : "too small";
   }
+  var FIRST_RULE = "First fit takes the first hole that fits, from address 0.";
   function firstFit(holes2, job) {
     const checks = [];
     for (const hole of holes2) {
       checks.push({ start: hole.start, size: hole.size, note: noteFor(hole, job) });
       if (fits(hole, job)) {
-        return { at: hole.start, checks, reason: `First fit takes the first hole that fits, the one at ${hole.start}.` };
+        return { at: hole.start, checks, reason: FIRST_RULE };
       }
     }
-    return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
+    return { at: null, checks, reason: FIRST_RULE };
   }
-  function bySize(label, which, better) {
+  function bySize(reason, better) {
     return (holes2, job) => {
       const checks = holes2.map((h) => ({ start: h.start, size: h.size, note: noteFor(h, job) }));
       let pick = null;
       for (const hole of holes2) {
         if (fits(hole, job) && (pick === null || better(hole.size, pick.size))) pick = hole;
       }
-      if (pick === null) return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
-      const left = pick.size - job.size;
-      return {
-        at: pick.start,
-        checks,
-        reason: `${label} checks every hole and takes the ${which} one that fits, the one at ${pick.start} (${left} left over).`
-      };
+      return { at: pick === null ? null : pick.start, checks, reason };
     };
   }
   function nextFit(holes2, job, info) {
@@ -509,23 +481,18 @@ td.best { color: var(--chosen); }
     let first = holes2.findIndex((h) => h.start + h.size > from);
     if (first < 0) first = 0;
     const order = [...holes2.slice(first), ...holes2.slice(0, first)];
+    const reason = `Next fit starts at ${from}, where the last job ended, and takes the first hole that fits.`;
     const checks = [];
     for (const hole of order) {
       checks.push({ start: hole.start, size: hole.size, note: noteFor(hole, job) });
-      if (fits(hole, job)) {
-        return {
-          at: hole.start,
-          checks,
-          reason: `Next fit starts looking at ${from}, where the last job ended, and takes the first hole that fits, the one at ${hole.start}.`
-        };
-      }
+      if (fits(hole, job)) return { at: hole.start, checks, reason };
     }
-    return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
+    return { at: null, checks, reason };
   }
   var POLICIES = {
     first: { label: "First fit", choose: firstFit },
-    best: { label: "Best fit", choose: bySize("Best fit", "smallest", (a, b) => a < b) },
-    worst: { label: "Worst fit", choose: bySize("Worst fit", "largest", (a, b) => a > b) },
+    best: { label: "Best fit", choose: bySize("Best fit checks every hole and takes the smallest that fits.", (a, b) => a < b) },
+    worst: { label: "Worst fit", choose: bySize("Worst fit checks every hole and takes the largest.", (a, b) => a > b) },
     next: { label: "Next fit", choose: nextFit }
   };
   function compilePolicy(source) {
@@ -551,7 +518,7 @@ ${source}
         throw new Error(`Your policy stopped with an error: ${e.message}`);
       }
       if (result === null || result === void 0) {
-        return { at: null, checks, reason: "Your policy chose not to place this job." };
+        return { at: null, checks, reason: "Your policy placed nothing." };
       }
       const at = typeof result === "number" ? result : result && typeof result.start === "number" ? result.start : NaN;
       if (!Number.isInteger(at)) {
@@ -696,7 +663,7 @@ function choose(holes, job, info) {
           blocks = release(blocks, oldest);
           removedNow++;
           removedTotal++;
-          notes.push(`No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
+          notes.push(removedNow === 1 ? `No hole fits, so the oldest job, ${oldest} (${size}), is removed.` : `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`);
           ({ at, trace } = decide(job, k));
         }
       }
@@ -704,12 +671,12 @@ function choose(holes, job, info) {
         waiting.push(job);
         everWaited.add(job.name);
         const { free } = summarize(blocks);
-        const outcome2 = free >= job.size ? `${job.name} has to wait. ${free} is free in all, but no single hole is ${job.size} or bigger.` : `${job.name} has to wait. Only ${free} is free.`;
+        const outcome2 = free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger.` : `${job.name} has to wait: only ${free} is free.`;
         snapshot(event, k, title, notes, trace, { removedNow, outcome: [outcome2] });
         return;
       }
       load(job, at);
-      const outcome = `${job.name} is loaded at ${at} to ${at + job.size - 1}.`;
+      const outcome = `${job.name} goes in at ${at} to ${at + job.size - 1}.`;
       snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name], outcome: [outcome] });
     };
     const finish = (event, k) => {
@@ -727,7 +694,9 @@ function choose(holes, job, info) {
       }
       blocks = release(blocks, name);
       loadOrder = loadOrder.filter((n) => n !== name);
-      const notes = [`${name} frees ${block.start} to ${block.start + block.size - 1}. Free neighbors join into one hole.`];
+      const hole = blocks.find((b) => b.start <= block.start && block.start < b.start + b.size);
+      const freed = `${name} frees ${block.start} to ${block.start + block.size - 1}`;
+      const notes = [hole.size > block.size ? `${freed}, and it joins the free memory next to it into one hole, ${hole.start} to ${hole.start + hole.size - 1}.` : `${freed}, and that block becomes a hole.`];
       const placed = [];
       const outcome = [];
       let trace = null;
@@ -738,7 +707,7 @@ function choose(holes, job, info) {
           waiting = waiting.filter((w) => w.name !== job.name);
           placed.push(job.name);
           trace = result.trace;
-          outcome.push(`${job.name} was waiting and fits now. It is loaded at ${result.at}.`);
+          outcome.push(`${job.name} was waiting and fits now. It goes in at ${result.at} to ${result.at + job.size - 1}.`);
         }
       }
       snapshot(event, k, title, notes, trace, { placed, outcome });
@@ -819,10 +788,63 @@ function choose(holes, job, info) {
   }
   var PRESETS = [
     {
+      id: "first-vs-best",
+      name: "First fit vs best fit",
+      memorySize: 100,
+      reserved: 10,
+      whenFull: "wait",
+      text: `# E can go in a hole of 20 or a hole of 10. Where it goes
+# decides whether F (20) fits next. Try first fit, then best fit.
+A 20
+B 30
+C 10
+D 30
+A done
+C done
+E 10
+F 20`
+    },
+    {
+      id: "no-hole-fits",
+      name: "Enough free, but no hole fits",
+      memorySize: 100,
+      reserved: 10,
+      whenFull: "wait",
+      text: `# When G (30) arrives, 45 is free, but in three holes of 15.
+# G waits until C finishes and its neighbors join into one hole.
+A 15
+B 15
+C 15
+D 15
+E 15
+F 15
+B done
+D done
+F done
+G 30
+C done`
+    },
+    {
+      id: "memory-full",
+      name: "Memory full: remove the oldest",
+      memorySize: 100,
+      reserved: 10,
+      whenFull: "remove-oldest",
+      text: `# Jobs never finish here. When one doesn't fit, the job that has
+# been in memory longest is removed, more than one if needed.
+A 30
+B 20
+C 25
+D 15
+E 25
+F 20
+G 40`
+    },
+    {
       id: "empty",
-      name: "Start empty (add jobs yourself)",
-      memorySize: 200,
-      reserved: 0,
+      name: "Empty memory",
+      memorySize: 100,
+      reserved: 10,
       whenFull: "wait",
       text: ""
     }
@@ -909,6 +931,9 @@ function choose(holes, job, info) {
   function range(b) {
     return b.size === 1 ? `address ${b.start}` : `addresses ${b.start} to ${b.start + b.size - 1}`;
   }
+  function badge(n, chosen) {
+    return el("span", { class: `badge${chosen ? " chosen" : ""}`, text: String(n), "aria-hidden": "true" });
+  }
   function renderMemory(container, { blocks, colors, checks = [], placed = [], pickable = null, onJob, onHole }) {
     const total = blocks.reduce((sum, b) => sum + b.size, 0);
     const barWidth = container.clientWidth || 800;
@@ -937,12 +962,12 @@ function choose(holes, job, info) {
           type: clickable ? "button" : null,
           onclick: kind === "job" && onJob ? () => onJob(b.owner) : canPick && onHole ? () => onHole(b.start) : null
         },
-        el("span", { class: "name", text: kind === "hole" ? canPick ? "here?" : "" : kind === "os" ? "OS" : b.owner }),
+        el("span", { class: "name", text: kind === "hole" ? canPick ? "here?" : "free" : kind === "os" ? "OS" : b.owner }),
         el("span", { class: "size", text: String(b.size) })
       );
       checks.forEach((c, n) => {
         if (c.start === b.start) {
-          node.append(el("span", { class: `badge${c.chosen ? " chosen" : ""}`, text: String(n + 1), "aria-hidden": "true" }));
+          node.append(badge(n + 1, c.chosen));
         }
       });
       bar.append(node);
@@ -971,38 +996,30 @@ function choose(holes, job, info) {
       }))
     );
   }
-  function renderLegend(container) {
-    container.replaceChildren(
-      el("span", { class: "key" }, el("span", { class: "swatch hole" }), "free hole"),
-      el("span", { class: "key" }, el("span", { class: "swatch os" }), "OS"),
-      el("span", { class: "key" }, el("span", { class: "badge" }, "1"), "hole checked, numbered in order"),
-      el("span", { class: "key" }, el("span", { class: "badge chosen" }, "1"), "hole chosen")
-    );
-  }
-  function renderExplanation(container, { step, pending, error, policyLabel: policyLabel2, verdict: verdict2 }) {
+  function renderExplanation(container, { step, pending, error, verdict: verdict2, hint: hint2 }) {
     const parts = [];
     if (verdict2) parts.push(el("p", { class: verdict2.right ? "right" : "wrong", text: verdict2.text }));
     parts.push(el("h3", { text: step.title }));
     step.notes.forEach((n) => parts.push(el("p", { text: n })));
     if (step.trace && step.trace.checks.length > 0) {
-      parts.push(el("p", { text: `${policyLabel2} looks for a hole of ${step.trace.job.size} or more:` }));
-      parts.push(el("ol", {}, step.trace.checks.map((c) => el("li", {
-        class: c.chosen ? "chosen" : c.note === "too small" ? "small-hole" : null,
-        text: `Hole at ${c.start}, size ${c.size}: ${c.note}${c.chosen ? ", chosen" : ""}`
-      }))));
-      parts.push(el("p", { text: step.trace.reason }));
+      parts.push(el("p", { class: "rule", text: step.trace.reason }));
+      parts.push(el("ol", { class: "checks" }, step.trace.checks.map((c, i) => el("li", {
+        class: c.chosen ? "chosen" : c.note === "too small" ? "too-small" : null
+      }, badge(i + 1, c.chosen), `Hole at ${c.start}, size ${c.size}: ${c.note}${c.chosen ? ", chosen" : ""}`))));
     }
-    step.outcome.forEach((n) => parts.push(el("p", { text: n })));
+    step.outcome.forEach((n) => parts.push(el("p", { class: "outcome", text: n })));
     if (pending) {
-      parts.push(el("p", { class: "prompt", text: `Job ${pending.job.name} needs ${pending.job.size}. Click a green hole to put it there.` }));
+      parts.push(el("p", { class: "prompt", text: `${pending.job.name} needs ${pending.job.size}. Click a green hole to put it there.` }));
     }
     if (error) parts.push(el("p", { class: "error", text: error.message }));
+    if (hint2) parts.push(el("p", { class: "prompt", text: hint2 }));
     container.replaceChildren(...parts);
   }
-  function renderQuestion(container, { job, policyLabel: policyLabel2, whenFull, onNoHole }) {
-    const removals = whenFull === "remove-oldest" ? " If older jobs have to be removed first, choose No hole fits." : "";
+  function renderQuestion(container, { job, policyLabel, whenFull, onNoHole }) {
+    const removals = whenFull === "remove-oldest" ? " If older jobs must be removed first, pick No hole fits." : "";
     container.replaceChildren(
-      el("p", { class: "prompt", text: `Where will ${policyLabel2.toLowerCase()} put ${job.name} (needs ${job.size})? Click a hole, or choose No hole fits.${removals}` }),
+      el("h3", { text: `${job.name} arrives (needs ${job.size})` }),
+      el("p", { class: "prompt", text: `Where will ${policyLabel.toLowerCase()} put it? Click a hole.${removals}` }),
       el("button", { type: "button", onclick: onNoHole, text: "No hole fits" })
     );
   }
@@ -1011,19 +1028,18 @@ function choose(holes, job, info) {
     const rows = [
       ["In use", `${s.inUse} of ${s.total}`],
       ["Free", `${s.free} in ${holes(s.holeCount)}`],
-      ["Largest hole", String(s.largestHole)]
+      ["Largest hole", String(s.largestHole)],
+      whenFull === "wait" ? ["Waiting", step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(", ") : "none"] : ["Removed so far", String(s.removedSoFar)]
     ];
-    if (whenFull === "wait") {
-      rows.push(["Waiting now", step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(", ") : "none"]);
-      rows.push(["Jobs that had to wait", String(s.waitedSoFar)]);
-    } else {
-      rows.push(["Removed this step", String(step.removedNow)]);
-      rows.push(["Removed so far", String(s.removedSoFar)]);
-    }
-    dl.replaceChildren(...rows.flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })]));
+    dl.replaceChildren(...rows.map(([k, v]) => el("div", {}, el("dt", { text: k }), el("dd", { text: v }))));
+  }
+  function shortLabel(step) {
+    const e = step.event;
+    if (!e) return "start";
+    return e.type === "arrive" ? `${e.name} ${e.size}` : `${e.name} done`;
   }
   function renderHistory(container, { steps, current, colors, onPick }) {
-    const rows = steps.map((step) => {
+    const rows = steps.slice(0, current + 1).map((step) => {
       const total = step.stats.total;
       const mini = el(
         "span",
@@ -1043,7 +1059,7 @@ function choose(holes, job, info) {
         "aria-current": step.index === current ? "step" : null,
         "aria-label": `Step ${step.index}: ${step.title}. ${holes(step.stats.holeCount)}.`,
         onclick: () => onPick(step.index)
-      }, el("span", { class: "label", text: `${step.index}. ${step.title}` }), mini);
+      }, el("span", { class: "label", text: `${step.index}`, "aria-hidden": "true" }), el("span", { class: "event", text: shortLabel(step), "aria-hidden": "true" }), mini);
     });
     container.replaceChildren(...rows);
     const active = rows[current];
@@ -1056,16 +1072,16 @@ function choose(holes, job, info) {
   }
   function renderCompare(table, { rows, currentId, whenFull }) {
     const columns = [
-      whenFull === "wait" ? { head: "Jobs that had to wait", value: (s) => s.waitedSoFar, better: "low" } : { head: "Jobs removed", value: (s) => s.removedSoFar, better: "low" },
-      { head: "Free at the end", value: (s) => s.free },
-      { head: "Holes at the end", value: (s) => s.holeCount, better: "low" },
-      { head: "Largest hole at the end", value: (s) => s.largestHole, better: "high" }
+      whenFull === "wait" ? { head: "Jobs that waited", value: (s) => s.waitedSoFar, lowestBest: true } : { head: "Jobs removed", value: (s) => s.removedSoFar, lowestBest: true },
+      { head: "Free", value: (s) => s.free },
+      { head: "Holes", value: (s) => s.holeCount },
+      // With no holes there is no largest hole, and 0 would read as the worst result.
+      { head: "Largest hole", value: (s) => s.holeCount > 0 ? s.largestHole : "\u2013" }
     ];
     const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
     const best = columns.map((c) => {
-      if (!c.better || finals.size < 2) return null;
-      const values = [...finals.values()].map(c.value);
-      return c.better === "low" ? Math.min(...values) : Math.max(...values);
+      if (!c.lowestBest || finals.size < 2) return null;
+      return Math.min(...[...finals.values()].map(c.value));
     });
     const head = el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Policy" }), columns.map((c) => el("th", { scope: "col", text: c.head }))));
     const body = el("tbody", {}, rows.map((r) => {
@@ -1126,11 +1142,6 @@ function choose(holes, job, info) {
     }
     return { events, errors, customError: custom.error, result, compare, colors: colorMap(events) };
   }
-  function policyLabel() {
-    if (state.policyId === "custom") return "My policy";
-    if (state.policyId === "manual") return "You";
-    return POLICIES[state.policyId].label;
-  }
   function guessing() {
     return state.guess && state.policyId in POLICIES;
   }
@@ -1149,8 +1160,7 @@ function choose(holes, job, info) {
     const pending = atLast ? result.pending : null;
     const error = atLast ? result.error : null;
     const stuck = Boolean(pending || error);
-    const ask = pending ? ": where should the next job go?" : question ? ": where will the next job go?" : "";
-    $("step-label").textContent = `Step ${state.step} of ${steps.length - 1}${ask}`;
+    $("step-label").textContent = `Step ${state.step} of ${steps.length - 1}`;
     $("to-start").disabled = state.step === 0;
     $("back").disabled = state.step === 0;
     $("next").disabled = atLast || Boolean(question);
@@ -1169,17 +1179,20 @@ function choose(holes, job, info) {
       onHole: question ? guessHole : pickHole
     });
     if (question) {
-      renderQuestion($("explanation"), { job: question.job, policyLabel: policyLabel(), whenFull: state.whenFull, onNoHole: () => guessHole(null) });
+      renderQuestion($("explanation"), { job: question.job, policyLabel: POLICIES[state.policyId].label, whenFull: state.whenFull, onNoHole: () => guessHole(null) });
     } else {
-      renderExplanation($("explanation"), { step, pending, error, policyLabel: policyLabel(), verdict });
+      renderExplanation($("explanation"), { step, pending, error, verdict, hint: stuck ? null : hint() });
     }
     renderStats($("stats"), step, state.whenFull);
     renderHistory($("history"), { steps, current: state.step, colors, onPick: goTo });
     renderCompare($("compare"), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
     $("workload-errors").replaceChildren(...run.errors.map((e) => Object.assign(document.createElement("p"), { textContent: e.message })));
     $("custom-error").textContent = run.customError || "";
-    $("custom-panel").classList.toggle("inactive", state.policyId !== "custom");
     for (const node of $("add-job").elements) node.disabled = stuck || Boolean(question);
+  }
+  function hint() {
+    if (state.step > 0) return null;
+    return run.events.length > 0 ? "Press Next to bring in the first job." : "No jobs yet. Add some under Edit jobs.";
   }
   function goTo(index) {
     question = null;
@@ -1204,7 +1217,7 @@ function choose(holes, job, info) {
     const { job, answer } = question;
     const right = start === answer;
     score = { right: score.right + (right ? 1 : 0), asked: score.asked + 1 };
-    const text = right ? "Right." : answer === null ? `Wrong. No hole fits ${job.name}.` : `Wrong. ${policyLabel()} puts ${job.name} in the hole at ${answer}.`;
+    const text = right ? "Right." : answer === null ? `Wrong. No hole fits ${job.name}.` : `Wrong. ${POLICIES[state.policyId].label} puts ${job.name} in the hole at ${answer}.`;
     verdict = { right, text };
     question = null;
     state.step += 1;
@@ -1285,7 +1298,7 @@ function choose(holes, job, info) {
   function setupControls() {
     const preset = $("preset");
     for (const p of PRESETS) preset.append(new Option(p.name, p.id));
-    preset.append(new Option("(changed)", "changed"));
+    preset.append(new Option("(edited)", "changed"));
     const example = $("custom-example");
     example.append(new Option("(your own code)", ""));
     POLICY_EXAMPLES.forEach((e, i) => example.append(new Option(e.name, String(i))));
@@ -1296,12 +1309,14 @@ function choose(holes, job, info) {
       Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, step: 0 });
       choices = /* @__PURE__ */ new Map();
       syncInputs();
+      if (p.text === "") $("jobs-panel").open = true;
       update();
     });
     $("memory-size").addEventListener("input", setSizes);
     $("reserved").addEventListener("input", setSizes);
     $("policy").addEventListener("change", () => {
       state.policyId = $("policy").value;
+      if (state.policyId === "custom") $("custom-panel").open = true;
       update();
     });
     $("when-full").addEventListener("change", () => {
@@ -1406,7 +1421,6 @@ function choose(holes, job, info) {
     p.append(Object.assign(document.createElement("a"), { href: url, textContent: "Source code" }));
     p.hidden = false;
   }
-  renderLegend($("legend"));
   showSourceLink();
   setupControls();
   update();
