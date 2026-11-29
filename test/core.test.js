@@ -19,7 +19,7 @@ test('placing and freeing keeps memory covered and joins free neighbors', () => 
   assert.equal(owners(m), 'OS@0+2 A@2+5 -@7+13');
   m = place(m, 15, 'D', 5); // placed at the top of a hole
   assert.equal(owners(m), 'OS@0+2 A@2+5 -@7+8 D@15+5');
-  assert.deepEqual(summarize(m), { total: 20, inUse: 12, free: 8, holeCount: 1, largestHole: 8, fragmentation: 0 });
+  assert.deepEqual(summarize(m), { total: 20, inUse: 12, free: 8, holeCount: 1, largestHole: 8 });
 });
 
 test('place refuses a spot without room', () => {
@@ -158,11 +158,22 @@ test('workload text: names, automatic names, comments and mistakes', () => {
     ],
   );
   assert.equal(errors.length, 2);
-  assert.match(errors[0].message, /Line 6/);
+  assert.match(errors[0].message, /^Line 6:/);
   assert.match(errors[1].message, /at least 1/);
 });
 
 test('random workloads repeat for the same seed', () => {
   assert.equal(randomWorkload({ seed: 5 }), randomWorkload({ seed: 5 }));
   assert.notEqual(randomWorkload({ seed: 5 }), randomWorkload({ seed: 6 }));
+});
+
+test('OS is not a job name', () => {
+  const { events, errors } = parseWorkload('OS 5\nOS done');
+  assert.equal(events.length, 0);
+  assert.equal(errors.length, 2);
+});
+
+test('finish lines do not use up automatic names', () => {
+  const { events } = parseWorkload('10\n10\nA done\n10');
+  assert.deepEqual(events.map((e) => e.name), ['A', 'B', 'A', 'C']);
 });

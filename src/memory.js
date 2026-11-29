@@ -67,22 +67,16 @@ export function release(blocks, owner) {
   return merged;
 }
 
-// Numbers that describe one moment in memory.
-// "inUse" counts the OS part too, the way a memory table usually does.
-// External fragmentation is the share of free memory that is outside the
-// largest hole: 0 when all free memory is in one piece, close to 1 when it
-// is split into many small pieces.
+// "inUse" counts the OS part too, the way the class's memory tables do.
 export function summarize(blocks) {
   const total = blocks.reduce((sum, b) => sum + b.size, 0);
   const holes = holesOf(blocks);
   const free = holes.reduce((sum, b) => sum + b.size, 0);
-  const largestHole = holes.reduce((max, b) => Math.max(max, b.size), 0);
   return {
     total,
     inUse: total - free,
     free,
     holeCount: holes.length,
-    largestHole,
-    fragmentation: free === 0 ? 0 : 1 - largestHole / free,
+    largestHole: holes.reduce((max, b) => Math.max(max, b.size), 0),
   };
 }

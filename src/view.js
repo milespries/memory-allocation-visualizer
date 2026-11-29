@@ -4,7 +4,7 @@
 
 import { OS } from './memory.js';
 
-export function el(tag, props = {}, ...children) {
+function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === false) continue;
@@ -121,8 +121,8 @@ export function renderLegend(container) {
   container.replaceChildren(
     el('span', { class: 'key' }, el('span', { class: 'swatch hole' }), 'free hole'),
     el('span', { class: 'key' }, el('span', { class: 'swatch os' }), 'OS'),
-    el('span', { class: 'key' }, el('span', { class: 'badge' }, '1'), 'holes checked, in order'),
-    el('span', { class: 'key' }, el('span', { class: 'badge chosen' }, '2'), 'where the job went'),
+    el('span', { class: 'key' }, el('span', { class: 'badge' }, '1'), 'hole checked, numbered in order'),
+    el('span', { class: 'key' }, el('span', { class: 'badge chosen' }, '1'), 'hole chosen'),
   );
 }
 
@@ -134,7 +134,7 @@ export function renderExplanation(container, { step, pending, error, policyLabel
   if (step.trace && step.trace.checks.length > 0) {
     parts.push(el('p', { text: `${policyLabel} looks for a hole of ${step.trace.job.size} or more:` }));
     parts.push(el('ol', {}, step.trace.checks.map((c) => el('li', {
-      class: c.chosen ? 'chosen' : c.note === 'too small' ? 'small-hole' : 'fits',
+      class: c.chosen ? 'chosen' : c.note === 'too small' ? 'small-hole' : null,
       text: `Hole at ${c.start}, size ${c.size}: ${c.note}${c.chosen ? ', chosen' : ''}`,
     }))));
     parts.push(el('p', { text: step.trace.reason }));
@@ -151,9 +151,8 @@ export function renderStats(dl, step, whenFull) {
   const s = step.stats;
   const rows = [
     ['In use', `${s.inUse} of ${s.total}`],
-    ['Free', `${s.free} in ${s.holeCount} ${s.holeCount === 1 ? 'hole' : 'holes'}`],
+    ['Free', `${s.free} in ${holes(s.holeCount)}`],
     ['Largest hole', String(s.largestHole)],
-    ['External fragmentation', `${Math.round(s.fragmentation * 100)}%`],
   ];
   if (whenFull === 'wait') {
     rows.push(['Waiting now', step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(', ') : 'none']);
@@ -181,7 +180,7 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
       type: 'button',
       class: `history-row${step.index === current ? ' current' : ''}`,
       'aria-current': step.index === current ? 'step' : null,
-      'aria-label': `Step ${step.index}: ${step.title}. ${step.stats.holeCount} holes.`,
+      'aria-label': `Step ${step.index}: ${step.title}. ${holes(step.stats.holeCount)}.`,
       onclick: () => onPick(step.index),
     }, el('span', { class: 'label', text: `${step.index}. ${step.title}` }), mini);
   });
@@ -197,55 +196,44 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
 }
 
 // rows: [{ id, label, result }] where result is a finished simulate() run.
+// The best value in each column is marked, except free memory, which is
+// neither better nor worse on its own.
 export function renderCompare(table, { rows, currentId, whenFull }) {
   const columns = [
     whenFull === 'wait'
-      ? { head: 'Jobs that had to wait', value: (r) => r.last.stats.waitedSoFar, better: 'low' }
-      : { head: 'Jobs removed', value: (r) => r.last.stats.removedSoFar, better: 'low' },
-    { head: 'Free at the end', value: (r) => r.last.stats.free },
-    { head: 'Holes at the end', value: (r) => r.last.stats.holeCount, better: 'low' },
-    { head: 'Largest hole at the end', value: (r) => r.last.stats.largestHole, better: 'high' },
-    { head: 'Fragmentation at the end', value: (r) => r.last.stats.fragmentation, show: percent, better: 'low' },
-    { head: 'Average fragmentation', value: (r) => average(r.result.steps.map((s) => s.stats.fragmentation)), show: percent, better: 'low' },
-    { head: 'Most holes at once', value: (r) => Math.max(...r.result.steps.map((s) => s.stats.holeCount)), better: 'low' },
+      ? { head: 'Jobs that had to wait', value: (s) => s.waitedSoFar, better: 'low' }
+      : { head: 'Jobs removed', value: (s) => s.removedSoFar, better: 'low' },
+    { head: 'Free at the end', value: (s) => s.free },
+    { head: 'Holes at the end', value: (s) => s.holeCount, better: 'low' },
+    { head: 'Largest hole at the end', value: (s) => s.largestHole, better: 'high' },
   ];
-  const ok = rows.filter((r) => !r.result.error).map((r) => ({ ...r, last: lastOf(r.result.steps) }));
-  const bestOf = columns.map((c) => {
-    if (!c.better || ok.length < 2) return null;
-    const values = ok.map((r) => round(c.value(r)));
+  const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
+  const best = columns.map((c) => {
+    if (!c.better || finals.size < 2) return null;
+    const values = [...finals.values()].map(c.value);
     return c.better === 'low' ? Math.min(...values) : Math.max(...values);
   });
 
   const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Policy' }), columns.map((c) => el('th', { scope: 'col', text: c.head }))));
   const body = el('tbody', {}, rows.map((r) => {
+    const label = el('th', { scope: 'row', text: r.label });
+    const rowClass = r.id === currentId ? 'current' : null;
     if (r.result.error) {
-      return el('tr', { class: r.id === currentId ? 'current' : null },
-        el('td', { text: r.label }), el('td', { colspan: String(columns.length), text: r.result.error.message, style: { textAlign: 'left', whiteSpace: 'normal' } }));
+      return el('tr', { class: rowClass }, label, el('td', { class: 'message', colspan: String(columns.length), text: r.result.error.message }));
     }
-    const last = lastOf(r.result.steps);
-    const row = { ...r, last };
-    return el('tr', { class: r.id === currentId ? 'current' : null },
-      el('th', { scope: 'row', text: r.label, style: { fontWeight: 'inherit' } }),
-      columns.map((c, i) => {
-        const v = c.value(row);
-        return el('td', { class: bestOf[i] !== null && round(v) === bestOf[i] ? 'best' : null, text: c.show ? c.show(v) : String(v) });
-      }));
+    const stats = finals.get(r.id);
+    return el('tr', { class: rowClass }, label, columns.map((c, i) => {
+      const v = c.value(stats);
+      return el('td', { class: v === best[i] ? 'best' : null, text: String(v) });
+    }));
   }));
   table.replaceChildren(head, body);
 }
 
+function holes(n) {
+  return `${n} ${n === 1 ? 'hole' : 'holes'}`;
+}
+
 function lastOf(list) {
   return list[list.length - 1];
-}
-
-function percent(v) {
-  return `${Math.round(v * 100)}%`;
-}
-
-function average(values) {
-  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0;
-}
-
-function round(v) {
-  return Math.round(v * 1000) / 1000;
 }

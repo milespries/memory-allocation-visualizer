@@ -24,7 +24,7 @@
       <label>Memory size
         <input id="memory-size" type="number" min="1" max="100000" step="1" inputmode="numeric">
       </label>
-      <label>OS keeps
+      <label>Reserved for OS
         <input id="reserved" type="number" min="0" step="1" inputmode="numeric">
       </label>
       <label>Policy
@@ -71,14 +71,8 @@
       <label>name <input id="add-name" size="4" maxlength="12" autocomplete="off"></label>
       <label>size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
       <button type="submit">Add job</button>
-      <span class="small">Click a job in memory to finish it.</span>
+      <span class="small">Click a job in memory to finish it. Both add a line to the job list.</span>
     </form>
-  </section>
-
-  <section class="panel" aria-labelledby="history-title">
-    <h2 id="history-title">Memory over time</h2>
-    <p class="small">One row per step. Gaps between colors are holes. Click a row to go to that step.</p>
-    <div id="history" class="history"></div>
   </section>
 
   <div class="two-col">
@@ -101,6 +95,12 @@
     </section>
   </div>
 
+  <section class="panel" aria-labelledby="history-title">
+    <h2 id="history-title">Memory over time</h2>
+    <p class="small">One row per step. Gaps between colors are holes. Click a row to go to that step.</p>
+    <div id="history" class="history"></div>
+  </section>
+
   <section class="panel" aria-labelledby="compare-title">
     <h2 id="compare-title">Compare policies</h2>
     <p class="small">The same jobs and settings, run with each policy to the end.</p>
@@ -109,16 +109,12 @@
 
   <section class="panel about" aria-labelledby="about-title">
     <h2 id="about-title">How it works</h2>
-    <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation. Here it is measured as the share of free memory outside the largest hole: 0% means all free memory is in one piece.</p>
+    <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation.</p>
     <p><strong>Policies.</strong> <em>First fit</em> takes the first hole from the lowest address that fits. <em>Best fit</em> takes the smallest hole that fits. <em>Worst fit</em> takes the largest hole. <em>Next fit</em> works like first fit but starts looking where the last job was put. In every case the job goes at the start of the hole, and a tie goes to the lower address.</p>
-    <p><strong>When nothing fits.</strong> The job either waits in line, and the waiting jobs are tried again in arrival order each time a job finishes, or the job that has been in memory longest is removed until the new job fits.</p>
+    <p><strong>When nothing fits.</strong> The job either waits in line, or the job that has been in memory longest is removed until the new job fits. Waiting jobs are tried again in arrival order each time a job finishes. A new job that fits goes in right away, even if others are waiting.</p>
     <p><strong>Your own policy.</strong> <code>choose(holes, job, info)</code> gets the holes in address order (each with <code>start</code>, <code>size</code>, <code>end</code>), the job (<code>name</code>, <code>size</code>) and <code>info</code> (<code>memorySize</code>, <code>lastEnd</code> where the last placed job ended, and <code>jobs</code> in memory). Return a hole to put the job at its start, an address to put it anywhere inside a hole, or <code>null</code> to not place it.</p>
   </section>
 </main>
-
-<footer class="page-foot small">
-  <p>Everything runs in this one file, offline. Nothing you type leaves your browser.</p>
-</footer>
 
 <script type="module" src="main.js"></script>
 </body>

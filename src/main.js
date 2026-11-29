@@ -5,32 +5,27 @@
 
 import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
-import { parseWorkload, PRESETS, randomWorkload } from './workload.js';
+import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
 import { colorMap, renderMemory, renderLegend, renderExplanation, renderStats, renderHistory, renderCompare } from './view.js';
 
-const SAVE_KEY = 'memory-visualizer:v1';
 const MAX_MEMORY = 100000;
 const $ = (id) => document.getElementById(id);
 
-const state = loadSaved() || fromPreset(PRESETS[0]);
-// Hole picks made in "You choose" mode, by choiceKey(). Not saved.
+const state = {
+  presetId: PRESETS[0].id,
+  memorySize: PRESETS[0].memorySize,
+  reserved: PRESETS[0].reserved,
+  whenFull: PRESETS[0].whenFull,
+  text: PRESETS[0].text,
+  policyId: 'first',
+  customSource: POLICY_EXAMPLES[0].source,
+  step: 0,
+  seed: 1,
+};
+// Hole picks made in "You choose" mode, by choiceKey().
 let choices = new Map();
 // Everything computed from the state; rebuilt by update().
 let run = null;
-
-function fromPreset(preset) {
-  return {
-    presetId: preset.id,
-    memorySize: preset.memorySize,
-    reserved: preset.reserved,
-    whenFull: preset.whenFull,
-    text: preset.text,
-    policyId: 'first',
-    customSource: POLICY_EXAMPLES[0].source,
-    step: 0,
-    seed: 1,
-  };
-}
 
 function compute() {
   const { events, errors } = parseWorkload(state.text);
@@ -39,6 +34,7 @@ function compute() {
 
   let result;
   if (state.policyId === 'custom' && custom.error) {
+    // Show the starting memory with the error, since nothing can run.
     result = { ...simulate({ ...base, events: [], policy: POLICIES.first }), error: { eventIndex: 0, message: custom.error } };
   } else {
     const policy = state.policyId === 'custom' ? custom.policy : state.policyId === 'manual' ? MANUAL : POLICIES[state.policyId];
@@ -46,11 +42,9 @@ function compute() {
   }
 
   const compare = Object.entries(POLICIES).map(([id, policy]) => ({ id, label: policy.label, result: simulate({ ...base, policy }) }));
-  compare.push({
-    id: 'custom',
-    label: 'My policy',
-    result: custom.error ? { steps: [], error: { message: custom.error } } : simulate({ ...base, policy: custom.policy }),
-  });
+  if (state.policyId === 'custom') {
+    compare.push({ id: 'custom', label: 'My policy', result });
+  }
 
   return { events, errors, customError: custom.error, result, compare, colors: colorMap(events) };
 }
@@ -63,9 +57,7 @@ function policyLabel() {
 
 function update() {
   run = compute();
-  const steps = run.result.steps;
-  state.step = Math.max(0, Math.min(state.step, steps.length - 1));
-  save();
+  state.step = Math.max(0, Math.min(state.step, run.result.steps.length - 1));
   render();
 }
 
@@ -104,11 +96,8 @@ function render() {
   for (const node of $('add-job').elements) node.disabled = stuck;
 }
 
-// Moving between steps
-
 function goTo(index) {
   state.step = Math.max(0, Math.min(index, run.result.steps.length - 1));
-  save();
   render();
 }
 
@@ -117,6 +106,10 @@ function goTo(index) {
 
 function insertEvent(line) {
   const lines = state.text.split('\n');
+  // Write out the automatic names first, so the new line can't shift them.
+  for (const e of run.events) {
+    if (e.auto) lines[e.line - 1] = lines[e.line - 1].replace(/^\s*\d+/, `${e.name} ${e.size}`);
+  }
   const next = run.events[state.step]; // the event after the current step
   if (next && state.step < run.result.steps.length - 1) {
     lines.splice(next.line - 1, 0, line);
@@ -132,6 +125,7 @@ function insertEvent(line) {
   }));
   state.text = lines.join('\n');
   $('workload').value = state.text;
+  markChanged();
   state.step += 1;
   update();
 }
@@ -148,20 +142,46 @@ function pickHole(start) {
   update();
 }
 
-function nextFreeName() {
+function addJob(event) {
+  event.preventDefault();
+  const nameInput = $('add-name');
   const used = new Set(run.events.map((e) => e.name));
-  for (let n = 0; ; n++) {
-    let name = '';
-    let k = n;
-    do {
-      name = String.fromCharCode(65 + (k % 26)) + name;
-      k = Math.floor(k / 26) - 1;
-    } while (k >= 0);
-    if (!used.has(name)) return name;
+  let name = nameInput.value.trim();
+  if (name === '') {
+    for (name of autoNames()) if (!used.has(name)) break;
   }
+  const step = run.result.steps[state.step];
+  const inUse = step.blocks.some((b) => b.owner === name) || step.waiting.some((j) => j.name === name);
+  const later = run.events.some((e, i) => i >= state.step && e.type === 'arrive' && e.name === name);
+  let problem = '';
+  if (!NAME.test(name) || name === 'OS') problem = 'Use a name that starts with a letter, like A or J2.';
+  else if (inUse) problem = `${name} is already in memory or waiting.`;
+  else if (later) problem = `${name} arrives later in the job list. Pick another name.`;
+  if (problem) {
+    nameInput.setCustomValidity(problem);
+    nameInput.reportValidity();
+    return;
+  }
+  nameInput.value = '';
+  insertEvent(`${name} ${Number($('add-size').value)}`);
 }
 
-// Controls
+function setSizes() {
+  const size = $('memory-size');
+  const reserved = $('reserved');
+  const s = Number(size.value);
+  const r = Number(reserved.value);
+  const sizeOk = size.value !== '' && Number.isInteger(s) && s >= 1 && s <= MAX_MEMORY;
+  const reservedOk = reserved.value !== '' && Number.isInteger(r) && r >= 0 && (!sizeOk || r < s);
+  size.setAttribute('aria-invalid', String(!sizeOk));
+  reserved.setAttribute('aria-invalid', String(!reservedOk));
+  if (!sizeOk || !reservedOk) return;
+  state.memorySize = s;
+  state.reserved = r;
+  markChanged();
+  choices = new Map();
+  update();
+}
 
 function setupControls() {
   const preset = $('preset');
@@ -182,20 +202,8 @@ function setupControls() {
     update();
   });
 
-  const numberInput = (id, key, check) => {
-    $(id).addEventListener('input', () => {
-      const value = Number($(id).value);
-      const ok = $(id).value !== '' && Number.isInteger(value) && check(value);
-      $(id).setAttribute('aria-invalid', ok ? 'false' : 'true');
-      if (!ok) return;
-      state[key] = value;
-      markChanged();
-      choices = new Map();
-      update();
-    });
-  };
-  numberInput('memory-size', 'memorySize', (v) => v >= 1 && v <= MAX_MEMORY && v > state.reserved);
-  numberInput('reserved', 'reserved', (v) => v >= 0 && v < state.memorySize);
+  $('memory-size').addEventListener('input', setSizes);
+  $('reserved').addEventListener('input', setSizes);
 
   $('policy').addEventListener('change', () => {
     state.policyId = $('policy').value;
@@ -231,18 +239,18 @@ function setupControls() {
 
   example.addEventListener('change', () => {
     if (example.value === '') return;
-    const chosen = POLICY_EXAMPLES[Number(example.value)];
     const isExample = POLICY_EXAMPLES.some((e) => e.source === state.customSource);
     if (!isExample && !window.confirm('Replace your policy code with this example?')) {
       example.value = '';
       return;
     }
-    state.customSource = chosen.source;
+    state.customSource = POLICY_EXAMPLES[Number(example.value)].source;
     $('custom-source').value = state.customSource;
     update();
   });
   $('custom-source').addEventListener('input', () => {
     state.customSource = $('custom-source').value;
+    syncExample();
     update();
   });
 
@@ -252,8 +260,7 @@ function setupControls() {
   $('to-end').addEventListener('click', () => goTo(Infinity));
 
   document.addEventListener('keydown', (event) => {
-    const t = event.target;
-    if (t.closest && t.closest('input, textarea, select')) return;
+    if (event.target.closest?.('input, textarea, select')) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const moves = { ArrowRight: state.step + 1, ArrowLeft: state.step - 1, Home: 0, End: Infinity };
     if (event.key in moves) {
@@ -262,22 +269,7 @@ function setupControls() {
     }
   });
 
-  $('add-job').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const nameInput = $('add-name');
-    const name = nameInput.value.trim() || nextFreeName();
-    const size = Number($('add-size').value);
-    const step = run.result.steps[state.step];
-    const taken = step.blocks.some((b) => b.owner === name) || step.waiting.some((j) => j.name === name);
-    if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(name) || taken || name === 'OS') {
-      nameInput.setCustomValidity(taken ? `${name} is already in memory or waiting.` : 'Use a name that starts with a letter, like A or J2.');
-      nameInput.reportValidity();
-      return;
-    }
-    nameInput.setCustomValidity('');
-    nameInput.value = '';
-    insertEvent(`${name} ${size}`);
-  });
+  $('add-job').addEventListener('submit', addJob);
   $('add-name').addEventListener('input', () => $('add-name').setCustomValidity(''));
 
   let pendingFrame = 0;
@@ -292,53 +284,29 @@ function markChanged() {
   $('preset').value = 'changed';
 }
 
-function syncInputs() {
-  $('preset').value = state.presetId;
-  $('memory-size').value = String(state.memorySize);
-  $('reserved').value = String(state.reserved);
-  $('policy').value = state.policyId;
-  $('when-full').value = state.whenFull;
-  $('workload').value = state.text;
-  $('custom-source').value = state.customSource;
+function syncExample() {
   const i = POLICY_EXAMPLES.findIndex((e) => e.source === state.customSource);
   $('custom-example').value = i >= 0 ? String(i) : '';
 }
 
-// Saving the setup in this browser, so a reload keeps your jobs and policy.
-// Storage can be missing or blocked (private windows, some file:// pages);
-// the page works the same without it.
-
-function save() {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-  } catch {
-    // Not saved; nothing else to do.
-  }
-}
-
-function loadSaved() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-    const fresh = fromPreset(PRESETS[0]);
-    if (!saved || typeof saved !== 'object') return null;
-    const merged = { ...fresh, ...saved };
-    const okPolicy = merged.policyId in POLICIES || merged.policyId === 'custom' || merged.policyId === 'manual';
-    const okSizes = Number.isInteger(merged.memorySize) && merged.memorySize >= 1 && merged.memorySize <= MAX_MEMORY
-      && Number.isInteger(merged.reserved) && merged.reserved >= 0 && merged.reserved < merged.memorySize;
-    const okText = typeof merged.text === 'string' && typeof merged.customSource === 'string';
-    if (!okPolicy || !okSizes || !okText || !['wait', 'remove-oldest'].includes(merged.whenFull)) return null;
-    return merged;
-  } catch {
-    return null;
-  }
+function syncInputs() {
+  $('preset').value = state.presetId;
+  $('memory-size').value = String(state.memorySize);
+  $('reserved').value = String(state.reserved);
+  $('memory-size').removeAttribute('aria-invalid');
+  $('reserved').removeAttribute('aria-invalid');
+  $('policy').value = state.policyId;
+  $('when-full').value = state.whenFull;
+  $('workload').value = state.text;
+  $('custom-source').value = state.customSource;
+  syncExample();
 }
 
 function showSourceLink() {
   const url = document.documentElement.getAttribute('data-source');
   if (!url) return;
   const p = $('source-link');
-  const a = Object.assign(document.createElement('a'), { href: url, textContent: 'Source code and how it was built' });
-  p.append(a);
+  p.append(Object.assign(document.createElement('a'), { href: url, textContent: 'Source code' }));
   p.hidden = false;
 }
 

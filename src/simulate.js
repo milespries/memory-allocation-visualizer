@@ -4,11 +4,27 @@
 // When a job arrives and no hole fits, one of two things happens:
 //   "wait"           the job waits in line. Each time a job finishes, the
 //                    waiting jobs are tried again in the order they arrived,
-//                    and any that fit now are loaded.
+//                    and any that fit now are loaded. A new job that fits
+//                    goes in right away, even if others are waiting.
 //   "remove-oldest"  the job that has been in memory longest is removed,
 //                    again and again, until a hole fits the new job.
 
 import { createMemory, holesOf, jobsOf, findJob, place, release, summarize } from './memory.js';
+
+// "You choose" mode: the user picks each hole by clicking.
+export const MANUAL = { label: 'You choose', manual: true };
+
+export function choiceKey(eventIndex, jobName) {
+  return `${eventIndex}:${jobName}`;
+}
+
+// Thrown from decide() to stop the whole run when "You choose" mode needs a
+// click that hasn't happened yet.
+class Pending {
+  constructor(info) {
+    this.info = info;
+  }
+}
 
 // options:
 //   memorySize, reserved  sizes for createMemory
@@ -22,18 +38,6 @@ import { createMemory, holesOf, jobsOf, findJob, place, release, summarize } fro
 //            removals), trace (the search), and outcome (what came of it)
 //   pending  set when MANUAL needs the user to pick a hole; the run stops there
 //   error    set when a written policy fails; the run stops there
-export const MANUAL = { label: 'You choose', manual: true };
-
-export function choiceKey(eventIndex, jobName) {
-  return `${eventIndex}:${jobName}`;
-}
-
-class Pending {
-  constructor(info) {
-    this.info = info;
-  }
-}
-
 export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', events, choices = new Map() }) {
   let blocks = createMemory(memorySize, reserved);
   let waiting = [];
@@ -125,7 +129,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       }
     }
     if (at === null) {
-      waiting.push({ ...job, since: k });
+      waiting.push(job);
       everWaited.add(job.name);
       const { free } = summarize(blocks);
       const outcome = free >= job.size

@@ -1,8 +1,7 @@
 // Builds dist/memory-visualizer.html: one file with the page, the CSS and
 // all the JavaScript inside it, readable and not minified.
 //
-//   npm run build    build once
-//   npm run dev      rebuild whenever a file in src/ changes
+//   npm run build
 //
 // esbuild bundles the modules in src/ into one plain script. This file then
 // puts that script and src/style.css into src/index.html in place of the
@@ -16,9 +15,9 @@ import { execFileSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const defaultOut = join(root, 'dist', 'memory-visualizer.html');
 
 const esbuildOptions = {
+  absWorkingDir: root,
   entryPoints: [join(root, 'src', 'main.js')],
   bundle: true,
   format: 'iife',
@@ -70,70 +69,23 @@ function assemble(js) {
     source ? `  Source: ${source}` : '  Source: the os-memory-visualizer repository.',
     `  Built from ${gitDescription()} with tools/build.js.`,
     '  To change it, edit the files in src/ and rebuild instead of editing this file.',
-    '',
-    '  How the code is split up:',
-    '    memory.js    the memory map: blocks, holes, placing and freeing jobs',
-    '    policies.js  first, best, worst and next fit, and running your own policy',
-    '    workload.js  reading the job list and the built-in examples',
-    '    simulate.js  running the jobs one event at a time, keeping every step',
-    '    view.js      drawing the memory, history, numbers and comparison table',
-    '    main.js      connecting the page controls to all of the above',
     '-->',
   ].join('\n');
   return html.replace(/^<!doctype html>\n/i, () => `<!doctype html>\n${header}\n`);
 }
 
-function write(outFile, html) {
+export async function build({ outFile = join(root, 'dist', 'memory-visualizer.html') } = {}) {
+  const result = await esbuild.build(esbuildOptions);
+  const html = assemble(result.outputFiles[0].text);
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, html);
   return { outFile, bytes: Buffer.byteLength(html) };
 }
 
-export async function build({ outFile = defaultOut } = {}) {
-  const result = await esbuild.build(esbuildOptions);
-  return write(outFile, assemble(result.outputFiles[0].text));
-}
-
-async function watch() {
-  const ctx = await esbuild.context({
-    ...esbuildOptions,
-    // esbuild watches the JavaScript; style.css and index.html are not
-    // imported, so they are added to its watch list here.
-    plugins: [{
-      name: 'write-page',
-      setup(b) {
-        b.onLoad({ filter: /main\.js$/ }, (args) => ({
-          contents: readFileSync(args.path, 'utf8'),
-          loader: 'js',
-          watchFiles: [join(root, 'src', 'style.css'), join(root, 'src', 'index.html')],
-        }));
-        b.onEnd((result) => {
-          if (result.errors.length > 0) {
-            console.error(result.errors.map((e) => e.text).join('\n'));
-            return;
-          }
-          try {
-            const { bytes } = write(defaultOut, assemble(result.outputFiles[0].text));
-            console.log(`${new Date().toLocaleTimeString()}  built ${relative(root, defaultOut)} (${Math.round(bytes / 1024)} KB)`);
-          } catch (e) {
-            console.error(e.message);
-          }
-        });
-      },
-    }],
-  });
-  await ctx.watch();
-  console.log(`Watching src/. Open ${relative(root, defaultOut)} in a browser and reload after each change. Ctrl-C stops.`);
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    if (process.argv.includes('--watch')) {
-      await watch();
-    } else {
-      const { outFile, bytes } = await build();
-      console.log(`Built ${relative(root, outFile)} (${Math.round(bytes / 1024)} KB)`);
-    }
+    const { outFile, bytes } = await build();
+    console.log(`Built ${relative(root, outFile)} (${Math.round(bytes / 1024)} KB)`);
   } catch (e) {
     console.error(e.message);
     process.exit(1);

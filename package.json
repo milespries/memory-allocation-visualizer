@@ -9,8 +9,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "build": "node tools/build.js",
-    "dev": "node tools/build.js --watch"
+    "build": "node tools/build.js"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

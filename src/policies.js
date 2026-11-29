@@ -35,7 +35,7 @@ function firstFit(holes, job) {
 // Best fit and worst fit both look at every hole, then take the one that
 // leaves the least (best) or the most (worst) left over. On a tie the lower
 // address wins.
-function bySize(label, better) {
+function bySize(label, which, better) {
   return (holes, job) => {
     const checks = holes.map((h) => ({ start: h.start, size: h.size, note: noteFor(h, job) }));
     let pick = null;
@@ -44,11 +44,10 @@ function bySize(label, better) {
     }
     if (pick === null) return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
     const left = pick.size - job.size;
-    const which = label === 'Best' ? 'smallest' : 'largest';
     return {
       at: pick.start,
       checks,
-      reason: `${label} fit checks every hole and takes the ${which} one that fits, the one at ${pick.start} (${left} left over).`,
+      reason: `${label} checks every hole and takes the ${which} one that fits, the one at ${pick.start} (${left} left over).`,
     };
   };
 }
@@ -76,8 +75,8 @@ function nextFit(holes, job, info) {
 
 export const POLICIES = {
   first: { label: 'First fit', choose: firstFit },
-  best: { label: 'Best fit', choose: bySize('Best', (a, b) => a < b) },
-  worst: { label: 'Worst fit', choose: bySize('Worst', (a, b) => a > b) },
+  best: { label: 'Best fit', choose: bySize('Best fit', 'smallest', (a, b) => a < b) },
+  worst: { label: 'Worst fit', choose: bySize('Worst fit', 'largest', (a, b) => a > b) },
   next: { label: 'Next fit', choose: nextFit },
 };
 
