@@ -1,0 +1,194 @@
+// Runs a workload through memory, one event at a time, and keeps a snapshot
+// of every step so the page can move forward and back freely.
+//
+// When a job arrives and no hole fits, one of two things happens:
+//   "wait"           the job waits in line. Each time a job finishes, the
+//                    waiting jobs are tried again in the order they arrived,
+//                    and any that fit now are loaded.
+//   "remove-oldest"  the job that has been in memory longest is removed,
+//                    again and again, until a hole fits the new job.
+
+import { createMemory, holesOf, jobsOf, findJob, place, release, summarize } from './memory.js';
+
+// options:
+//   memorySize, reserved  sizes for createMemory
+//   policy                { label, choose } from policies.js, or MANUAL
+//   whenFull              "wait" or "remove-oldest"
+//   events                from parseWorkload
+//   choices               for MANUAL: a Map from choiceKey() to an address
+// Returns { steps, pending, error }:
+//   steps    step 0 is the starting memory, then one step per event
+//   pending  set when MANUAL needs the user to pick a hole; the run stops there
+//   error    set when a written policy fails; the run stops there
+export const MANUAL = { label: 'You choose', manual: true };
+
+export function choiceKey(eventIndex, jobName) {
+  return `${eventIndex}:${jobName}`;
+}
+
+class Pending {
+  constructor(info) {
+    this.info = info;
+  }
+}
+
+export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', events, choices = new Map() }) {
+  let blocks = createMemory(memorySize, reserved);
+  let waiting = [];
+  let loadOrder = [];
+  let lastEnd = null;
+  const everWaited = new Set();
+  let removedTotal = 0;
+
+  const steps = [];
+  const snapshot = (event, eventIndex, title, notes, trace, extra = {}) => {
+    steps.push({
+      index: steps.length,
+      event,
+      eventIndex,
+      title,
+      notes,
+      trace,
+      blocks,
+      waiting: waiting.map((j) => ({ ...j })),
+      stats: {
+        ...summarize(blocks),
+        waitingNow: waiting.length,
+        waitedSoFar: everWaited.size,
+        removedSoFar: removedTotal,
+      },
+      removedNow: 0,
+      placed: [],
+      ...extra,
+    });
+  };
+
+  snapshot(null, -1, 'Start', [startNote(memorySize, reserved)], null);
+
+  // Asks the policy (or the user) where the job goes.
+  // Returns { at, trace }, with at = null when it doesn't fit anywhere.
+  const decide = (job, eventIndex) => {
+    const holes = holesOf(blocks).map((h) => ({ start: h.start, size: h.size }));
+    if (policy.manual) {
+      const fitting = holes.filter((h) => h.size >= job.size);
+      if (fitting.length === 0) return { at: null, trace: { job, checks: [], reason: `No hole is ${job.size} or bigger.` } };
+      const key = choiceKey(eventIndex, job.name);
+      const at = choices.get(key);
+      const ok = at !== undefined && holes.some((h) => h.start <= at && at + job.size <= h.start + h.size);
+      if (!ok) throw new Pending({ eventIndex, key, job, holes: fitting, blocks });
+      return { at, trace: { job, checks: [], reason: `You put it at ${at}.` } };
+    }
+    const info = {
+      memorySize,
+      lastEnd,
+      jobs: jobsOf(blocks).map((b) => ({ name: b.owner, start: b.start, size: b.size })),
+    };
+    const result = policy.choose(holes, job, info);
+    return { at: result.at, trace: { job, checks: result.checks, reason: result.reason } };
+  };
+
+  const load = (job, at) => {
+    blocks = place(blocks, at, job.name, job.size);
+    loadOrder.push(job.name);
+    lastEnd = at + job.size;
+  };
+
+  const arrive = (event, k) => {
+    const job = { name: event.name, size: event.size };
+    const title = `${job.name} arrives (needs ${job.size})`;
+    if (findJob(blocks, job.name) || waiting.some((w) => w.name === job.name)) {
+      snapshot(event, k, title, [`There is already a job named ${job.name}, so this line is skipped.`], null);
+      return;
+    }
+    if (job.size > memorySize - reserved) {
+      snapshot(event, k, title, [`${job.name} is bigger than all the memory jobs can use (${memorySize - reserved}), so it can never be loaded.`], null);
+      return;
+    }
+
+    const notes = [];
+    let removedNow = 0;
+    let { at, trace } = decide(job, k);
+    if (at === null && whenFull === 'remove-oldest') {
+      while (at === null && loadOrder.length > 0) {
+        const oldest = loadOrder.shift();
+        const size = findJob(blocks, oldest).size;
+        blocks = release(blocks, oldest);
+        removedNow++;
+        removedTotal++;
+        notes.push(`No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
+        ({ at, trace } = decide(job, k));
+      }
+    }
+    if (at === null) {
+      waiting.push({ ...job, since: k });
+      everWaited.add(job.name);
+      const { free } = summarize(blocks);
+      notes.push(
+        free >= job.size
+          ? `${job.name} has to wait. ${free} is free in all, but no single hole is ${job.size} or bigger.`
+          : `${job.name} has to wait. Only ${free} is free.`,
+      );
+      snapshot(event, k, title, notes, trace, { removedNow });
+      return;
+    }
+    load(job, at);
+    notes.push(`${job.name} is loaded at ${at} to ${at + job.size - 1}.`);
+    snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name] });
+  };
+
+  const finish = (event, k) => {
+    const name = event.name;
+    const title = `${name} finishes`;
+    if (waiting.some((w) => w.name === name)) {
+      waiting = waiting.filter((w) => w.name !== name);
+      snapshot(event, k, title, [`${name} was still waiting, so it leaves the line without running.`], null);
+      return;
+    }
+    const block = findJob(blocks, name);
+    if (!block) {
+      snapshot(event, k, title, [`${name} isn't in memory, so nothing changes.`], null);
+      return;
+    }
+    blocks = release(blocks, name);
+    loadOrder = loadOrder.filter((n) => n !== name);
+    const notes = [`${name} frees ${block.start} to ${block.start + block.size - 1}. Free neighbors join into one hole.`];
+
+    // Try the waiting jobs again, in arrival order.
+    const placed = [];
+    let trace = null;
+    for (const job of [...waiting]) {
+      const result = decide(job, k);
+      if (result.at !== null) {
+        load(job, result.at);
+        waiting = waiting.filter((w) => w.name !== job.name);
+        placed.push(job.name);
+        trace = result.trace;
+        notes.push(`${job.name} was waiting and fits now. It is loaded at ${result.at}.`);
+      }
+    }
+    snapshot(event, k, title, notes, trace, { placed });
+  };
+
+  let pending = null;
+  let error = null;
+  for (let k = 0; k < events.length; k++) {
+    try {
+      if (events[k].type === 'arrive') arrive(events[k], k);
+      else finish(events[k], k);
+    } catch (e) {
+      if (e instanceof Pending) {
+        pending = { ...e.info, stepIndex: steps.length };
+      } else {
+        error = { eventIndex: k, message: e.message };
+      }
+      break;
+    }
+  }
+  return { steps, pending, error };
+}
+
+function startNote(size, reserved) {
+  return reserved > 0
+    ? `Memory has ${size} in all. The OS keeps addresses 0 to ${reserved - 1}, and the rest is one free hole.`
+    : `Memory has ${size} in all, and all of it is one free hole.`;
+}

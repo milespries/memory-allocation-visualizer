@@ -1,0 +1,11 @@
+{
+  "name": "os-memory-visualizer",
+  "version": "0.1.0",
+  "description": "A browser visualizer for contiguous memory allocation: first fit, best fit, worst fit, next fit and your own policy.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "build": "node tools/build.js"
+  }
+}
