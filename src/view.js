@@ -83,6 +83,7 @@ export function renderMemory(container, { blocks, colors, checks = [], placed = 
       style,
       title: canPick ? `Put the job here (hole at ${b.start}, size ${b.size})` : label,
       'aria-label': canPick ? `Put the job in the hole at ${b.start}, size ${b.size}` : label,
+      role: clickable ? null : 'img',
       type: clickable ? 'button' : null,
       onclick: kind === 'job' && onJob ? () => onJob(b.owner) : canPick && onHole ? () => onHole(b.start) : null,
     },
@@ -149,7 +150,7 @@ export function renderExplanation(container, { step, pending, error, verdict, hi
 export function renderQuestion(container, { job, policyLabel, whenFull, onNoHole }) {
   const removals = whenFull === 'remove-oldest' ? ' If older jobs must be removed first, pick No hole fits.' : '';
   container.replaceChildren(
-    el('h3', { text: `${job.name} arrives (needs ${job.size})` }),
+    el('h3', { text: `${job.name} arrives (needs ${job.size})`, tabindex: '-1' }),
     el('p', { class: 'prompt', text: `Where will ${policyLabel.toLowerCase()} put it? Click a hole.${removals}` }),
     el('button', { type: 'button', onclick: onNoHole, text: 'No hole fits' }),
   );

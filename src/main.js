@@ -110,7 +110,7 @@ function render() {
     renderExplanation($('explanation'), { step, pending, error, verdict, hint: stuck ? null : hint() });
   }
   renderStats($('stats'), step, state.whenFull);
-  renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo });
+  renderHistory($('history'), { steps, current: state.step, colors, onPick: pickStep });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
 
   $('workload-errors').replaceChildren(...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
@@ -130,6 +130,11 @@ function goTo(index) {
   render();
 }
 
+function pickStep(index) {
+  goTo(index);
+  $('history').querySelector('[aria-current]').focus();
+}
+
 // With Guess first on, Next stops before a job is placed and asks where it
 // will go. The step itself is shown once the guess is made.
 function next() {
@@ -143,7 +148,8 @@ function next() {
   question = quiz;
   verdict = null;
   render();
-  $('explanation').querySelector('button').focus();
+  // Not the No hole fits button, where a second Enter would answer.
+  $('explanation').querySelector('h3').focus();
 }
 
 // start is the hole clicked, or null for "No hole fits".
@@ -158,6 +164,7 @@ function guessHole(start) {
   question = null;
   state.step += 1;
   render();
+  ($('next').disabled ? $('back') : $('next')).focus();
 }
 
 // Changing the jobs from the memory view. A new event goes right after the
@@ -248,7 +255,10 @@ function setSizes() {
 function setupControls() {
   const preset = $('preset');
   for (const p of PRESETS) preset.append(new Option(p.name, p.id));
-  preset.append(new Option('(edited)', 'changed'));
+  // Shown once the setup or jobs are changed; there is nothing to pick.
+  const edited = new Option('(edited)', 'changed');
+  edited.disabled = true;
+  preset.append(edited);
   const example = $('custom-example');
   example.append(new Option('(your own code)', ''));
   POLICY_EXAMPLES.forEach((e, i) => example.append(new Option(e.name, String(i))));
@@ -279,6 +289,7 @@ function setupControls() {
   $('when-full').addEventListener('change', () => {
     state.whenFull = $('when-full').value;
     markChanged();
+    choices = new Map();
     update();
   });
 
@@ -353,7 +364,9 @@ function setupControls() {
   });
 
   $('add-job').addEventListener('submit', addJob);
-  $('add-name').addEventListener('input', () => $('add-name').setCustomValidity(''));
+  // Clear the last name problem before the form checks itself, so addJob
+  // checks the name again against the step on screen.
+  $('add-job').querySelector('button').addEventListener('click', () => $('add-name').setCustomValidity(''));
 
   let pendingFrame = 0;
   window.addEventListener('resize', () => {
