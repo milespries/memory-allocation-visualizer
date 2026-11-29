@@ -50,18 +50,30 @@ function bySize(reason, better) {
 
 // Next fit: like first fit, but start looking where the last job was put
 // instead of at address 0, and wrap around to the beginning if needed.
+// The search starts with the hole that holds that address, or else the
+// first hole after it.
 function nextFit(holes, job, info) {
   const from = info.lastEnd ?? 0;
   let first = holes.findIndex((h) => h.start + h.size > from);
-  if (first < 0) first = 0;
+  const wrapped = first < 0;
+  if (wrapped) first = 0;
   const order = [...holes.slice(first), ...holes.slice(0, first)];
-  const reason = `Next fit starts at ${from}, where the last job ended, and takes the first hole that fits.`;
+  const reason = nextFitReason(info.lastEnd, holes[first], wrapped);
   const checks = [];
   for (const hole of order) {
     checks.push({ start: hole.start, size: hole.size, note: noteFor(hole, job) });
     if (fits(hole, job)) return { at: hole.start, checks, reason };
   }
   return { at: null, checks, reason };
+}
+
+function nextFitReason(lastEnd, hole, wrapped) {
+  const rest = 'and takes the first hole that fits.';
+  if (!hole) return `Next fit starts where the last job ended ${rest}`;
+  if (lastEnd === null) return `No job has been placed yet, so next fit starts with the hole at ${hole.start} ${rest}`;
+  if (wrapped) return `The last job ended at ${lastEnd}, with no hole after it, so next fit wraps around to the hole at ${hole.start} ${rest}`;
+  if (hole.start < lastEnd) return `The last job ended at ${lastEnd}, inside the hole at ${hole.start}, so next fit starts with that hole ${rest}`;
+  return `The last job ended at ${lastEnd}, so next fit starts with the hole at ${hole.start} ${rest}`;
 }
 
 export const POLICIES = {

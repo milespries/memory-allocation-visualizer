@@ -124,24 +124,25 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     let removedNow = 0;
     let { at, trace } = decide(job, k, { title, notes });
     if (at === null && whenFull === 'remove-oldest') {
+      const { free } = summarize(blocks);
       while (at === null && loadOrder.length > 0) {
         const oldest = loadOrder.shift();
         const size = findJob(blocks, oldest).size;
         blocks = release(blocks, oldest);
         removedNow++;
         removedTotal++;
-        notes.push(removedNow === 1
-          ? `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`
-          : `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`);
+        notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`
+          : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.`
+          : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
         ({ at, trace } = decide(job, k, { title, notes }));
       }
     }
     if (at === null) {
       waiting.push(job);
       everWaited.add(job.name);
-      const { free } = summarize(blocks);
-      const outcome = free >= job.size
-        ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger.`
+      const { free, largestHole } = summarize(blocks);
+      const outcome = largestHole >= job.size ? `${job.name} has to wait: your policy placed nothing.`
+        : free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.`
         : `${job.name} has to wait: only ${free} is free.`;
       snapshot(event, k, title, notes, trace, { removedNow, outcome: [outcome] });
       return;

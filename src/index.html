@@ -76,7 +76,7 @@
       <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
       <button type="submit">Add job</button>
     </form>
-    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
+    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>15</code> alone is a job that gets a name automatically, and <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
     <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
     <div id="workload-errors" class="errors" role="alert"></div>
     <button type="button" id="random">Random jobs</button>
@@ -104,8 +104,8 @@
     <ul class="about">
       <li>Each job needs one unbroken block. When it finishes, its block becomes a hole and joins any free neighbor.</li>
       <li><strong>First fit</strong> takes the first hole that fits, <strong>best fit</strong> the smallest, <strong>worst fit</strong> the largest. <strong>Next fit</strong> is first fit starting where the last job ended. Ties go to the lower address.</li>
-      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits.</li>
-      <li>Free memory split into holes too small to use is <strong>external fragmentation</strong>.</li>
+      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits. Waiting jobs are tried in the order they arrived, and a new job that fits goes in right away even while others wait.</li>
+      <li>When free memory is split into holes so that a job can't fit even though enough is free in total, that is <strong>external fragmentation</strong>.</li>
       <li>Keys: <kbd>&rarr;</kbd> next, <kbd>&larr;</kbd> back, <kbd>Home</kbd>, <kbd>End</kbd>.</li>
     </ul>
   </details>

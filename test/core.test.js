@@ -189,3 +189,25 @@ test('finish lines do not use up automatic names', () => {
   const { events } = parseWorkload('10\n10\nA done\n10');
   assert.deepEqual(events.map((e) => e.name), ['A', 'B', 'A', 'C']);
 });
+
+test('a job that fits nowhere with enough free in all is called external fragmentation', () => {
+  const wait = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.first, whenFull: 'wait', events: parseWorkload('A 30\nB 30\nC 30\nA done\nC done\nD 40').events });
+  assert.match(wait.steps.at(-1).outcome[0], /60 is free in all.*This is external fragmentation\.$/);
+  const { events } = parseWorkload('A 20\nB 20\nC 20\nD 20\nE 10\nB done\nD done\nF 30');
+  const remove = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.first, whenFull: 'remove-oldest', events });
+  assert.equal(remove.steps.at(-1).notes[0], 'No hole fits, though 40 is free in all, so the oldest job, A (20), is removed. This is external fragmentation.');
+});
+
+test('a written policy that places nothing is not blamed on the holes', () => {
+  const { policy } = compilePolicy('function choose() { return null; }');
+  const result = simulate({ memorySize: 20, policy, events: parseWorkload('A 10').events });
+  assert.equal(result.steps.at(-1).outcome[0], 'A has to wait: your policy placed nothing.');
+});
+
+test('next fit says which hole its search starts with', () => {
+  const { events } = parseWorkload('A 20\nB 20\nB done\nC 5');
+  const { steps } = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.next, events });
+  const c = steps.at(-1);
+  assert.match(c.trace.reason, /ended at 50, inside the hole at 30, so next fit starts with that hole/);
+  assert.match(c.outcome[0], /goes in at 30/);
+});
