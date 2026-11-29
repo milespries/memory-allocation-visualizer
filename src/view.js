@@ -45,6 +45,10 @@ function range(b) {
   return b.size === 1 ? `address ${b.start}` : `addresses ${b.start} to ${b.start + b.size - 1}`;
 }
 
+function badge(n, chosen) {
+  return el('span', { class: `badge${chosen ? ' chosen' : ''}`, text: String(n), 'aria-hidden': 'true' });
+}
+
 // options:
 //   blocks, colors
 //   checks    holes the policy looked at, numbered on the bar in order
@@ -82,12 +86,12 @@ export function renderMemory(container, { blocks, colors, checks = [], placed = 
       type: clickable ? 'button' : null,
       onclick: kind === 'job' && onJob ? () => onJob(b.owner) : canPick && onHole ? () => onHole(b.start) : null,
     },
-    el('span', { class: 'name', text: kind === 'hole' ? (canPick ? 'here?' : '') : kind === 'os' ? 'OS' : b.owner }),
+    el('span', { class: 'name', text: kind === 'hole' ? (canPick ? 'here?' : 'free') : kind === 'os' ? 'OS' : b.owner }),
     el('span', { class: 'size', text: String(b.size) }));
 
     checks.forEach((c, n) => {
       if (c.start === b.start) {
-        node.append(el('span', { class: `badge${c.chosen ? ' chosen' : ''}`, text: String(n + 1), 'aria-hidden': 'true' }));
+        node.append(badge(n + 1, c.chosen));
       }
     });
     bar.append(node);
@@ -117,42 +121,34 @@ function renderAddresses(blocks, total, barWidth) {
     })));
 }
 
-export function renderLegend(container) {
-  container.replaceChildren(
-    el('span', { class: 'key' }, el('span', { class: 'swatch hole' }), 'free hole'),
-    el('span', { class: 'key' }, el('span', { class: 'swatch os' }), 'OS'),
-    el('span', { class: 'key' }, el('span', { class: 'badge' }, '1'), 'hole checked, numbered in order'),
-    el('span', { class: 'key' }, el('span', { class: 'badge chosen' }, '1'), 'hole chosen'),
-  );
-}
-
 // The step's story: what happened, and for a placement, every hole the
-// policy looked at. verdict is how a "Guess first" guess about this step went.
-export function renderExplanation(container, { step, pending, error, policyLabel, verdict }) {
+// policy looked at, numbered like the badges on the bar. verdict is how a
+// "Guess first" guess about this step went; hint is shown last.
+export function renderExplanation(container, { step, pending, error, verdict, hint }) {
   const parts = [];
   if (verdict) parts.push(el('p', { class: verdict.right ? 'right' : 'wrong', text: verdict.text }));
   parts.push(el('h3', { text: step.title }));
   step.notes.forEach((n) => parts.push(el('p', { text: n })));
   if (step.trace && step.trace.checks.length > 0) {
-    parts.push(el('p', { text: `${policyLabel} looks for a hole of ${step.trace.job.size} or more:` }));
-    parts.push(el('ol', {}, step.trace.checks.map((c) => el('li', {
-      class: c.chosen ? 'chosen' : c.note === 'too small' ? 'small-hole' : null,
-      text: `Hole at ${c.start}, size ${c.size}: ${c.note}${c.chosen ? ', chosen' : ''}`,
-    }))));
-    parts.push(el('p', { text: step.trace.reason }));
+    parts.push(el('p', { class: 'rule', text: step.trace.reason }));
+    parts.push(el('ol', { class: 'checks' }, step.trace.checks.map((c, i) => el('li', {
+      class: c.chosen ? 'chosen' : c.note === 'too small' ? 'too-small' : null,
+    }, badge(i + 1, c.chosen), `Hole at ${c.start}, size ${c.size}: ${c.note}${c.chosen ? ', chosen' : ''}`))));
   }
-  step.outcome.forEach((n) => parts.push(el('p', { text: n })));
+  step.outcome.forEach((n) => parts.push(el('p', { class: 'outcome', text: n })));
   if (pending) {
-    parts.push(el('p', { class: 'prompt', text: `Job ${pending.job.name} needs ${pending.job.size}. Click a green hole to put it there.` }));
+    parts.push(el('p', { class: 'prompt', text: `${pending.job.name} needs ${pending.job.size}. Click a green hole to put it there.` }));
   }
   if (error) parts.push(el('p', { class: 'error', text: error.message }));
+  if (hint) parts.push(el('p', { class: 'prompt', text: hint }));
   container.replaceChildren(...parts);
 }
 
 export function renderQuestion(container, { job, policyLabel, whenFull, onNoHole }) {
-  const removals = whenFull === 'remove-oldest' ? ' If older jobs have to be removed first, choose No hole fits.' : '';
+  const removals = whenFull === 'remove-oldest' ? ' If older jobs must be removed first, pick No hole fits.' : '';
   container.replaceChildren(
-    el('p', { class: 'prompt', text: `Where will ${policyLabel.toLowerCase()} put ${job.name} (needs ${job.size})? Click a hole, or choose No hole fits.${removals}` }),
+    el('h3', { text: `${job.name} arrives (needs ${job.size})` }),
+    el('p', { class: 'prompt', text: `Where will ${policyLabel.toLowerCase()} put it? Click a hole.${removals}` }),
     el('button', { type: 'button', onclick: onNoHole, text: 'No hole fits' }),
   );
 }
@@ -163,19 +159,24 @@ export function renderStats(dl, step, whenFull) {
     ['In use', `${s.inUse} of ${s.total}`],
     ['Free', `${s.free} in ${holes(s.holeCount)}`],
     ['Largest hole', String(s.largestHole)],
+    whenFull === 'wait'
+      ? ['Waiting', step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(', ') : 'none']
+      : ['Removed so far', String(s.removedSoFar)],
   ];
-  if (whenFull === 'wait') {
-    rows.push(['Waiting now', step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(', ') : 'none']);
-    rows.push(['Jobs that had to wait', String(s.waitedSoFar)]);
-  } else {
-    rows.push(['Removed this step', String(step.removedNow)]);
-    rows.push(['Removed so far', String(s.removedSoFar)]);
-  }
-  dl.replaceChildren(...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]));
+  dl.replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v }))));
 }
 
-export function renderHistory(container, { steps, current, colors, onPick }) {
-  const rows = steps.map((step) => {
+function shortLabel(step) {
+  const e = step.event;
+  if (!e) return 'start';
+  return e.type === 'arrive' ? `${e.name} ${e.size}` : `${e.name} done`;
+}
+
+// One thin bar per step. Steps after the current one are faded, or left out
+// while guessing so they don't give the answer away.
+export function renderHistory(container, { steps, current, colors, onPick, hideFuture }) {
+  const shown = hideFuture ? steps.slice(0, current + 1) : steps;
+  const rows = shown.map((step) => {
     const total = step.stats.total;
     const mini = el('span', { class: 'mini' },
       step.blocks.filter((b) => b.owner !== null).map((b) => el('span', {
@@ -188,11 +189,11 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
       })));
     return el('button', {
       type: 'button',
-      class: `history-row${step.index === current ? ' current' : ''}`,
+      class: `history-row${step.index === current ? ' current' : step.index > current ? ' future' : ''}`,
       'aria-current': step.index === current ? 'step' : null,
       'aria-label': `Step ${step.index}: ${step.title}. ${holes(step.stats.holeCount)}.`,
       onclick: () => onPick(step.index),
-    }, el('span', { class: 'label', text: `${step.index}. ${step.title}` }), mini);
+    }, el('span', { class: 'label', text: `${step.index}`, 'aria-hidden': 'true' }), el('span', { class: 'event', text: shortLabel(step), 'aria-hidden': 'true' }), mini);
   });
   container.replaceChildren(...rows);
   const active = rows[current];
@@ -206,22 +207,21 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
 }
 
 // rows: [{ id, label, result }] where result is a finished simulate() run.
-// The best value in each column is marked, except free memory, which is
-// neither better nor worse on its own.
+// Only the first column marks a best value (the lowest). Fewer holes or a
+// smaller largest hole can just mean memory is full, so those aren't marked.
 export function renderCompare(table, { rows, currentId, whenFull }) {
   const columns = [
     whenFull === 'wait'
-      ? { head: 'Jobs that had to wait', value: (s) => s.waitedSoFar, better: 'low' }
-      : { head: 'Jobs removed', value: (s) => s.removedSoFar, better: 'low' },
-    { head: 'Free at the end', value: (s) => s.free },
-    { head: 'Holes at the end', value: (s) => s.holeCount, better: 'low' },
-    { head: 'Largest hole at the end', value: (s) => s.largestHole, better: 'high' },
+      ? { head: 'Jobs that waited', value: (s) => s.waitedSoFar, lowestBest: true }
+      : { head: 'Jobs removed', value: (s) => s.removedSoFar, lowestBest: true },
+    { head: 'Free', value: (s) => s.free },
+    { head: 'Holes', value: (s) => s.holeCount },
+    { head: 'Largest hole', value: (s) => s.largestHole },
   ];
   const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
   const best = columns.map((c) => {
-    if (!c.better || finals.size < 2) return null;
-    const values = [...finals.values()].map(c.value);
-    return c.better === 'low' ? Math.min(...values) : Math.max(...values);
+    if (!c.lowestBest || finals.size < 2) return null;
+    return Math.min(...[...finals.values()].map(c.value));
   });
 
   const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Policy' }), columns.map((c) => el('th', { scope: 'col', text: c.head }))));

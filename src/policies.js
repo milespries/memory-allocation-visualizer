@@ -10,7 +10,7 @@
 // at     the address to put the job at, or null when the policy finds no hole
 // checks the holes the policy looked at, in the order it looked, each
 //        { start, size, note }, so the page can show the search step by step
-// reason one sentence saying why it picked what it picked
+// reason one short sentence: the rule the policy follows
 
 function fits(hole, job) {
   return hole.size >= job.size;
@@ -20,35 +20,31 @@ function noteFor(hole, job) {
   return fits(hole, job) ? `fits, ${hole.size - job.size} left over` : 'too small';
 }
 
+const FIRST_RULE = 'First fit takes the first hole that fits, from address 0.';
+
 // First fit: look from the lowest address and take the first hole that fits.
 function firstFit(holes, job) {
   const checks = [];
   for (const hole of holes) {
     checks.push({ start: hole.start, size: hole.size, note: noteFor(hole, job) });
     if (fits(hole, job)) {
-      return { at: hole.start, checks, reason: `First fit takes the first hole that fits, the one at ${hole.start}.` };
+      return { at: hole.start, checks, reason: FIRST_RULE };
     }
   }
-  return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
+  return { at: null, checks, reason: FIRST_RULE };
 }
 
 // Best fit and worst fit both look at every hole, then take the one that
 // leaves the least (best) or the most (worst) left over. On a tie the lower
 // address wins.
-function bySize(label, which, better) {
+function bySize(reason, better) {
   return (holes, job) => {
     const checks = holes.map((h) => ({ start: h.start, size: h.size, note: noteFor(h, job) }));
     let pick = null;
     for (const hole of holes) {
       if (fits(hole, job) && (pick === null || better(hole.size, pick.size))) pick = hole;
     }
-    if (pick === null) return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
-    const left = pick.size - job.size;
-    return {
-      at: pick.start,
-      checks,
-      reason: `${label} checks every hole and takes the ${which} one that fits, the one at ${pick.start} (${left} left over).`,
-    };
+    return { at: pick === null ? null : pick.start, checks, reason };
   };
 }
 
@@ -59,24 +55,19 @@ function nextFit(holes, job, info) {
   let first = holes.findIndex((h) => h.start + h.size > from);
   if (first < 0) first = 0;
   const order = [...holes.slice(first), ...holes.slice(0, first)];
+  const reason = `Next fit starts at ${from}, where the last job ended, and takes the first hole that fits.`;
   const checks = [];
   for (const hole of order) {
     checks.push({ start: hole.start, size: hole.size, note: noteFor(hole, job) });
-    if (fits(hole, job)) {
-      return {
-        at: hole.start,
-        checks,
-        reason: `Next fit starts looking at ${from}, where the last job ended, and takes the first hole that fits, the one at ${hole.start}.`,
-      };
-    }
+    if (fits(hole, job)) return { at: hole.start, checks, reason };
   }
-  return { at: null, checks, reason: `No hole is ${job.size} or bigger.` };
+  return { at: null, checks, reason };
 }
 
 export const POLICIES = {
   first: { label: 'First fit', choose: firstFit },
-  best: { label: 'Best fit', choose: bySize('Best fit', 'smallest', (a, b) => a < b) },
-  worst: { label: 'Worst fit', choose: bySize('Worst fit', 'largest', (a, b) => a > b) },
+  best: { label: 'Best fit', choose: bySize('Best fit checks every hole and takes the smallest that fits.', (a, b) => a < b) },
+  worst: { label: 'Worst fit', choose: bySize('Worst fit checks every hole and takes the largest.', (a, b) => a > b) },
   next: { label: 'Next fit', choose: nextFit },
 };
 
@@ -108,7 +99,7 @@ export function compilePolicy(source) {
       throw new Error(`Your policy stopped with an error: ${e.message}`);
     }
     if (result === null || result === undefined) {
-      return { at: null, checks, reason: 'Your policy chose not to place this job.' };
+      return { at: null, checks, reason: 'Your policy placed nothing.' };
     }
     const at = typeof result === 'number' ? result : result && typeof result.start === 'number' ? result.start : NaN;
     if (!Number.isInteger(at)) {

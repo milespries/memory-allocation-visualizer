@@ -71,13 +71,66 @@ export function* autoNames() {
   }
 }
 
-// Starting examples. Each one sets up memory and a list of events.
+// Starting examples. Each one is small and shows one idea.
 export const PRESETS = [
   {
+    id: 'first-vs-best',
+    name: 'First fit vs best fit',
+    memorySize: 100,
+    reserved: 10,
+    whenFull: 'wait',
+    text: `# E can go in a hole of 20 or a hole of 10. Where it goes
+# decides whether F (20) fits next. Try first fit, then best fit.
+A 20
+B 30
+C 10
+D 30
+A done
+C done
+E 10
+F 20`,
+  },
+  {
+    id: 'no-hole-fits',
+    name: 'Enough free, but no hole fits',
+    memorySize: 100,
+    reserved: 10,
+    whenFull: 'wait',
+    text: `# When G (30) arrives, 45 is free, but in three holes of 15.
+# G waits until C finishes and its neighbors join into one hole.
+A 15
+B 15
+C 15
+D 15
+E 15
+F 15
+B done
+D done
+F done
+G 30
+C done`,
+  },
+  {
+    id: 'memory-full',
+    name: 'Memory full: remove the oldest',
+    memorySize: 100,
+    reserved: 10,
+    whenFull: 'remove-oldest',
+    text: `# Jobs never finish here. When one doesn't fit, the job that has
+# been in memory longest is removed, more than one if needed.
+A 30
+B 20
+C 25
+D 15
+E 25
+F 20
+G 40`,
+  },
+  {
     id: 'empty',
-    name: 'Start empty (add jobs yourself)',
-    memorySize: 200,
-    reserved: 0,
+    name: 'Empty memory',
+    memorySize: 100,
+    reserved: 10,
     whenFull: 'wait',
     text: '',
   },

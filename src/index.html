@@ -8,115 +8,107 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="page-head">
-  <h1>Memory Allocation Visualizer</h1>
-  <p>Contiguous allocation with dynamic partitions: every job needs one unbroken block of memory, and the OS can put it in any hole big enough. Step through a list of jobs to see where each policy puts them and how memory breaks into holes over time.</p>
-  <p id="source-link" class="small" hidden></p>
-</header>
-
 <main>
-  <section class="panel" aria-labelledby="setup-title">
-    <h2 id="setup-title">Setup</h2>
-    <div class="setup">
-      <label>Example
-        <select id="preset"></select>
-      </label>
-      <label>Memory size
-        <input id="memory-size" type="number" min="1" max="100000" step="1" inputmode="numeric">
-      </label>
-      <label>Reserved for OS
-        <input id="reserved" type="number" min="0" step="1" inputmode="numeric">
-      </label>
-      <label>Policy
-        <select id="policy">
-          <option value="first">First fit</option>
-          <option value="best">Best fit</option>
-          <option value="worst">Worst fit</option>
-          <option value="next">Next fit</option>
-          <option value="custom">My policy (write your own)</option>
-          <option value="manual">You choose (click a hole)</option>
-        </select>
-      </label>
-      <label>If no hole fits
-        <select id="when-full">
-          <option value="wait">the job waits</option>
-          <option value="remove-oldest">remove the oldest job</option>
-        </select>
-      </label>
-    </div>
-  </section>
+  <header>
+    <h1>Memory Allocation Visualizer</h1>
+    <p class="lede">Contiguous memory allocation, step by step.</p>
+  </header>
 
-  <section class="panel" aria-labelledby="memory-title">
-    <div class="step-bar">
-      <h2 id="memory-title" class="visually-hidden">Memory</h2>
-      <div class="step-buttons">
-        <button type="button" id="to-start" title="Go to the start (Home)">Start</button>
-        <button type="button" id="back" title="Step back (left arrow)">&larr; Back</button>
-        <button type="button" id="next" class="primary" title="Next step (right arrow)">Next &rarr;</button>
-        <button type="button" id="to-end" title="Go to the end (End)">End</button>
-      </div>
-      <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
-      <p id="step-label" class="step-label" aria-live="polite"></p>
-      <p id="score" class="small" hidden></p>
-    </div>
-
-    <div id="memory" class="memory"></div>
-    <div id="legend" class="legend"></div>
-
-    <div class="explain">
-      <div id="explanation" class="explanation"></div>
-      <dl id="stats" class="stats"></dl>
-    </div>
-
-    <form id="add-job" class="add-job">
-      <span>Add a job here:</span>
-      <label>name <input id="add-name" size="4" maxlength="12" autocomplete="off"></label>
-      <label>size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
-      <button type="submit">Add job</button>
-      <span class="small">Click a job in memory to finish it. Both add a line to the job list.</span>
-    </form>
-  </section>
-
-  <div class="two-col">
-    <section class="panel" aria-labelledby="jobs-title">
-      <h2 id="jobs-title">Jobs</h2>
-      <p class="small">One event per line: <code>A 15</code> means job A arrives and needs 15, <code>A done</code> means A finishes. A size alone gets a name for you. Anything after <code>#</code> is a note.</p>
-      <textarea id="workload" rows="14" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
-      <div id="workload-errors" class="errors" role="alert"></div>
-      <button type="button" id="random">Random jobs</button>
-    </section>
-
-    <section class="panel" id="custom-panel" aria-labelledby="custom-title">
-      <h2 id="custom-title">My policy</h2>
-      <p class="small">Write a JavaScript function named <code>choose</code> that picks where each job goes, then choose "My policy" above. It runs only in this page.</p>
-      <label class="inline">Start from
-        <select id="custom-example"></select>
-      </label>
-      <textarea id="custom-source" rows="14" spellcheck="false" aria-label="My policy code"></textarea>
-      <div id="custom-error" class="errors" role="alert"></div>
-    </section>
+  <div class="setup" role="group" aria-label="Setup">
+    <label class="wide">Example
+      <select id="preset"></select>
+    </label>
+    <label>Memory size
+      <input id="memory-size" type="number" min="1" max="100000" step="1" inputmode="numeric">
+    </label>
+    <label>OS reserved
+      <input id="reserved" type="number" min="0" step="1" inputmode="numeric">
+    </label>
+    <label>Policy
+      <select id="policy">
+        <option value="first">First fit</option>
+        <option value="best">Best fit</option>
+        <option value="worst">Worst fit</option>
+        <option value="next">Next fit</option>
+        <option value="custom">My policy</option>
+        <option value="manual">You choose</option>
+      </select>
+    </label>
+    <label>If no hole fits
+      <select id="when-full">
+        <option value="wait">job waits</option>
+        <option value="remove-oldest">remove oldest</option>
+      </select>
+    </label>
   </div>
 
-  <section class="panel" aria-labelledby="history-title">
+  <section aria-label="Memory">
+    <div id="memory" class="memory"></div>
+
+    <div class="step-bar">
+      <div class="step-buttons">
+        <button type="button" id="to-start" class="quiet" title="Go to the start (Home)">Start</button>
+        <button type="button" id="back" title="Step back (left arrow)">Back</button>
+        <button type="button" id="next" class="primary" title="Next step (right arrow)">Next</button>
+        <button type="button" id="to-end" class="quiet" title="Go to the end (End)">End</button>
+      </div>
+      <div class="step-info">
+        <p id="step-label" class="step-label" aria-live="polite"></p>
+        <p id="score" class="score" hidden></p>
+        <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
+      </div>
+    </div>
+
+    <div id="explanation" class="explanation"></div>
+    <dl id="stats" class="stats"></dl>
+  </section>
+
+  <section class="history-section" aria-labelledby="history-title">
     <h2 id="history-title">Memory over time</h2>
-    <p class="small">One row per step. Gaps between colors are holes. Click a row to go to that step.</p>
     <div id="history" class="history"></div>
   </section>
 
-  <section class="panel" aria-labelledby="compare-title">
-    <h2 id="compare-title">Compare policies</h2>
-    <p class="small">The same jobs and settings, run with each policy to the end.</p>
-    <div class="table-wrap"><table id="compare"></table></div>
-  </section>
+  <details id="jobs-panel">
+    <summary>Edit jobs</summary>
+    <form id="add-job" class="add-job">
+      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
+      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <button type="submit">Add job</button>
+    </form>
+    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
+    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
+    <div id="workload-errors" class="errors" role="alert"></div>
+    <button type="button" id="random">Random jobs</button>
+  </details>
 
-  <section class="panel about" aria-labelledby="about-title">
-    <h2 id="about-title">How it works</h2>
-    <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation.</p>
-    <p><strong>Policies.</strong> <em>First fit</em> takes the first hole from the lowest address that fits. <em>Best fit</em> takes the smallest hole that fits. <em>Worst fit</em> takes the largest hole. <em>Next fit</em> works like first fit but starts looking where the last job was put. In every case the job goes at the start of the hole, and a tie goes to the lower address.</p>
-    <p><strong>When nothing fits.</strong> The job either waits in line, or the job that has been in memory longest is removed until the new job fits. Waiting jobs are tried again in arrival order each time a job finishes. A new job that fits goes in right away, even if others are waiting.</p>
-    <p><strong>Guess first.</strong> With a built-in policy, tick <em>Guess first</em> and each time a job arrives, Next stops and asks which hole the policy will put it in. Click a hole, or <em>No hole fits</em> if the job will have to wait or jobs will have to be removed first.</p>
-    <p><strong>Your own policy.</strong> <code>choose(holes, job, info)</code> gets the holes in address order (each with <code>start</code>, <code>size</code>, <code>end</code>), the job (<code>name</code>, <code>size</code>) and <code>info</code> (<code>memorySize</code>, <code>lastEnd</code> where the last placed job ended, and <code>jobs</code> in memory). Return a hole to put the job at its start, an address to put it anywhere inside a hole, or <code>null</code> to not place it.</p>
-  </section>
+  <details>
+    <summary>Compare policies</summary>
+    <p class="hint">The same jobs, run to the end with each policy.</p>
+    <div class="table-wrap"><table id="compare"></table></div>
+  </details>
+
+  <details id="custom-panel">
+    <summary>Write your own policy</summary>
+    <p class="hint">Edit <code>choose</code> below, then pick My policy above. It runs only in this page.</p>
+    <label class="inline">Start from
+      <select id="custom-example"></select>
+    </label>
+    <textarea id="custom-source" rows="12" spellcheck="false" aria-label="My policy code"></textarea>
+    <div id="custom-error" class="errors" role="alert"></div>
+  </details>
+
+  <details>
+    <summary>How it works</summary>
+    <ul class="about">
+      <li>Each job needs one unbroken block. When it finishes, its block becomes a hole and joins any free neighbor.</li>
+      <li><strong>First fit</strong> takes the first hole that fits, <strong>best fit</strong> the smallest, <strong>worst fit</strong> the largest. <strong>Next fit</strong> is first fit starting where the last job ended. Ties go to the lower address.</li>
+      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits.</li>
+      <li>Free memory split into holes too small to use is <strong>external fragmentation</strong>.</li>
+      <li>Keys: <kbd>&rarr;</kbd> next, <kbd>&larr;</kbd> back, <kbd>Home</kbd>, <kbd>End</kbd>.</li>
+    </ul>
+  </details>
+
+  <p id="source-link" class="footer" hidden></p>
 </main>
 
 <script type="module" src="main.js"></script>

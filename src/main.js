@@ -8,7 +8,7 @@ import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
 import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
 import { quizFor } from './quiz.js';
-import { colorMap, renderMemory, renderLegend, renderExplanation, renderQuestion, renderStats, renderHistory, renderCompare } from './view.js';
+import { colorMap, renderMemory, renderExplanation, renderQuestion, renderStats, renderHistory, renderCompare } from './view.js';
 
 const MAX_MEMORY = 100000;
 const $ = (id) => document.getElementById(id);
@@ -58,12 +58,6 @@ function compute() {
   return { events, errors, customError: custom.error, result, compare, colors: colorMap(events) };
 }
 
-function policyLabel() {
-  if (state.policyId === 'custom') return 'My policy';
-  if (state.policyId === 'manual') return 'You';
-  return POLICIES[state.policyId].label;
-}
-
 function guessing() {
   return state.guess && state.policyId in POLICIES;
 }
@@ -85,8 +79,7 @@ function render() {
   const error = atLast ? result.error : null;
   const stuck = Boolean(pending || error);
 
-  const ask = pending ? ': where should the next job go?' : question ? ': where will the next job go?' : '';
-  $('step-label').textContent = `Step ${state.step} of ${steps.length - 1}${ask}`;
+  $('step-label').textContent = `Step ${state.step} of ${steps.length - 1}`;
   $('to-start').disabled = state.step === 0;
   $('back').disabled = state.step === 0;
   $('next').disabled = atLast || Boolean(question);
@@ -106,18 +99,22 @@ function render() {
     onHole: question ? guessHole : pickHole,
   });
   if (question) {
-    renderQuestion($('explanation'), { job: question.job, policyLabel: policyLabel(), whenFull: state.whenFull, onNoHole: () => guessHole(null) });
+    renderQuestion($('explanation'), { job: question.job, policyLabel: POLICIES[state.policyId].label, whenFull: state.whenFull, onNoHole: () => guessHole(null) });
   } else {
-    renderExplanation($('explanation'), { step, pending, error, policyLabel: policyLabel(), verdict });
+    renderExplanation($('explanation'), { step, pending, error, verdict, hint: stuck ? null : hint() });
   }
   renderStats($('stats'), step, state.whenFull);
-  renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo });
+  renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo, hideFuture: guessing() });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
 
   $('workload-errors').replaceChildren(...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
   $('custom-error').textContent = run.customError || '';
-  $('custom-panel').classList.toggle('inactive', state.policyId !== 'custom');
   for (const node of $('add-job').elements) node.disabled = stuck || Boolean(question);
+}
+
+function hint() {
+  if (state.step > 0) return null;
+  return run.events.length > 0 ? 'Press Next to bring in the first job.' : 'No jobs yet. Add some under Edit jobs.';
 }
 
 function goTo(index) {
@@ -150,7 +147,7 @@ function guessHole(start) {
   score = { right: score.right + (right ? 1 : 0), asked: score.asked + 1 };
   const text = right ? 'Right.'
     : answer === null ? `Wrong. No hole fits ${job.name}.`
-    : `Wrong. ${policyLabel()} puts ${job.name} in the hole at ${answer}.`;
+    : `Wrong. ${POLICIES[state.policyId].label} puts ${job.name} in the hole at ${answer}.`;
   verdict = { right, text };
   question = null;
   state.step += 1;
@@ -242,7 +239,7 @@ function setSizes() {
 function setupControls() {
   const preset = $('preset');
   for (const p of PRESETS) preset.append(new Option(p.name, p.id));
-  preset.append(new Option('(changed)', 'changed'));
+  preset.append(new Option('(edited)', 'changed'));
   const example = $('custom-example');
   example.append(new Option('(your own code)', ''));
   POLICY_EXAMPLES.forEach((e, i) => example.append(new Option(e.name, String(i))));
@@ -255,6 +252,7 @@ function setupControls() {
     Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, step: 0 });
     choices = new Map();
     syncInputs();
+    if (p.text === '') $('jobs-panel').open = true;
     update();
   });
 
@@ -263,6 +261,7 @@ function setupControls() {
 
   $('policy').addEventListener('change', () => {
     state.policyId = $('policy').value;
+    if (state.policyId === 'custom') $('custom-panel').open = true;
     update();
   });
   $('when-full').addEventListener('change', () => {
@@ -378,7 +377,6 @@ function showSourceLink() {
   p.hidden = false;
 }
 
-renderLegend($('legend'));
 showSourceLink();
 setupControls();
 update();

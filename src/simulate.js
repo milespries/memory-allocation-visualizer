@@ -124,7 +124,9 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         blocks = release(blocks, oldest);
         removedNow++;
         removedTotal++;
-        notes.push(`No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
+        notes.push(removedNow === 1
+          ? `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`
+          : `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`);
         ({ at, trace } = decide(job, k));
       }
     }
@@ -133,13 +135,13 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       everWaited.add(job.name);
       const { free } = summarize(blocks);
       const outcome = free >= job.size
-        ? `${job.name} has to wait. ${free} is free in all, but no single hole is ${job.size} or bigger.`
-        : `${job.name} has to wait. Only ${free} is free.`;
+        ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger.`
+        : `${job.name} has to wait: only ${free} is free.`;
       snapshot(event, k, title, notes, trace, { removedNow, outcome: [outcome] });
       return;
     }
     load(job, at);
-    const outcome = `${job.name} is loaded at ${at} to ${at + job.size - 1}.`;
+    const outcome = `${job.name} goes in at ${at} to ${at + job.size - 1}.`;
     snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name], outcome: [outcome] });
   };
 
@@ -158,7 +160,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     }
     blocks = release(blocks, name);
     loadOrder = loadOrder.filter((n) => n !== name);
-    const notes = [`${name} frees ${block.start} to ${block.start + block.size - 1}. Free neighbors join into one hole.`];
+    const notes = [`${name} frees ${block.start} to ${block.start + block.size - 1}, and free neighbors join into one hole.`];
 
     // Try the waiting jobs again, in arrival order.
     const placed = [];
@@ -171,7 +173,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         waiting = waiting.filter((w) => w.name !== job.name);
         placed.push(job.name);
         trace = result.trace;
-        outcome.push(`${job.name} was waiting and fits now. It is loaded at ${result.at}.`);
+        outcome.push(`${job.name} was waiting and fits now. It goes in at ${result.at} to ${result.at + job.size - 1}.`);
       }
     }
     snapshot(event, k, title, notes, trace, { placed, outcome });
