@@ -18,14 +18,16 @@ It replaces an older Java applet simulator that no longer runs in browsers.
 
 ## Working on it
 
-Needs only [Node.js](https://nodejs.org/) 20 or newer. There are no dependencies to install.
+Needs [Node.js](https://nodejs.org/) 20 or newer.
 
 ```sh
+npm install      # once: installs esbuild, the only dependency (build time only)
 npm test         # run the tests
 npm run build    # write dist/memory-visualizer.html
+npm run dev      # rebuild every time a file in src/ is saved
 ```
 
-Edit the files in `src/`, then build and open `dist/memory-visualizer.html`. (The files in `src/` use JavaScript modules, which browsers don't load from a plain file, so open the built file rather than `src/index.html`.)
+Edit the files in `src/`, then open `dist/memory-visualizer.html` and reload after each build. (`src/index.html` uses JavaScript modules, which browsers won't load from a plain file, so open the built file.)
 
 | File | What it does |
 |---|---|
@@ -35,15 +37,14 @@ Edit the files in `src/`, then build and open `dist/memory-visualizer.html`. (Th
 | `src/simulate.js` | Running the jobs one event at a time and keeping every step |
 | `src/view.js` | Drawing the memory bar, explanation, numbers, history and comparison |
 | `src/main.js` | Connecting the page controls to the rest |
-| `tools/build.js` | Putting the page, CSS and JavaScript into one file |
+| `tools/build.js` | Bundling the JavaScript with esbuild and putting it and the CSS into one HTML file |
 | `test/` | Tests for memory, the policies and the simulator |
-
-The allocation logic (`memory.js`, `policies.js`, `workload.js`, `simulate.js`) doesn't touch the page at all, so it is tested directly in Node.
 
 ## Choices
 
 - **Plain HTML, CSS and JavaScript, no framework.** The page is small, and standard browser features will keep working for a long time without updates. The CSS sticks to features every current browser has supported for years.
-- **A short build script instead of a bundler.** It joins the modules into one readable, unminified script and checks that it only sees the simple `import` and `export` forms it understands. With no dependencies, there is nothing to update or break.
+- **esbuild for the build, nothing at run time.** esbuild is a widely used bundler. It joins the modules into one readable script, and `tools/build.js` puts that script and the CSS into the page. It is pinned to one version, and the finished file in `dist/` is committed, so the page keeps working even if the build tools change.
+- **Node's built-in test runner.** The allocation logic doesn't touch the page, so it is tested directly in Node with no test library.
 - **The simulator reruns from the start on every change.** Even a few hundred events take a moment, and it keeps every step, which makes stepping backward and editing anywhere in the list simple.
 
 ## How it was made

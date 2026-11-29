@@ -1,71 +1,33 @@
 // Builds dist/memory-visualizer.html: one file with the page, the CSS and
 // all the JavaScript inside it, readable and not minified.
 //
-//   node tools/build.js
+//   npm run build    build once
+//   npm run dev      rebuild whenever a file in src/ changes
 //
-// No dependencies. The JavaScript in src/ is written as ES modules, and this
-// script joins them into one ordinary script: each module's imports come
-// first, `import` lines are dropped and `export` words are removed. That only
-// works for the simple forms used in src/, so anything else stops the build
-// with a message instead of producing a broken file:
-//   import { a, b } from './file.js';
-//   export function / export const / export class / export function*
-// Because the modules end up sharing one scope, two modules may not define
-// the same top-level name; the build checks that too.
+// esbuild bundles the modules in src/ into one plain script. This file then
+// puts that script and src/style.css into src/index.html in place of the
+// <link> and <script> tags, and adds a comment at the top saying what the
+// file is and where it came from.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import * as esbuild from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const defaultOut = join(root, 'dist', 'memory-visualizer.html');
 
-const IMPORT = /^import \{([^}]*)\} from '(\.\/[\w-]+\.js)';$/;
-const DECLARATION = /^(?:export )?(?:async )?(?:function\*?|const|let|class) ([A-Za-z_$][\w$]*)/;
-
-export function bundle(entry) {
-  const order = [];
-  const seen = new Set();
-
-  const visit = (file, chain) => {
-    if (chain.includes(file)) throw new Error(`Import loop: ${[...chain, file].join(' -> ')}`);
-    if (seen.has(file)) return;
-    const lines = readFileSync(file, 'utf8').split('\n');
-    const body = [];
-    lines.forEach((line, i) => {
-      const where = `${file.slice(root.length + 1)}:${i + 1}`;
-      const imp = line.match(IMPORT);
-      if (imp) {
-        if (/\bas\b/.test(imp[1])) throw new Error(`${where}: "import ... as" isn't supported by this build.`);
-        visit(join(dirname(file), imp[2]), [...chain, file]);
-        return;
-      }
-      if (/^\s*import\b|\bimport\s*\(/.test(line)) throw new Error(`${where}: this kind of import isn't supported by this build.`);
-      if (/^\s*export\b/.test(line) && !/^export (?:async )?(?:function\*?|const|let|class) /.test(line)) {
-        throw new Error(`${where}: this kind of export isn't supported by this build.`);
-      }
-      body.push(line.replace(/^export /, ''));
-    });
-    seen.add(file);
-    order.push({ file, body });
-  };
-  visit(entry, []);
-
-  const owner = new Map();
-  for (const { file, body } of order) {
-    for (const line of body) {
-      const m = line.match(DECLARATION);
-      if (!m) continue;
-      if (owner.has(m[1]) && owner.get(m[1]) !== file) {
-        throw new Error(`"${m[1]}" is defined in both ${owner.get(m[1])} and ${file}; rename one.`);
-      }
-      owner.set(m[1], file);
-    }
-  }
-
-  const parts = order.map(({ file, body }) => `// ---- ${file.slice(root.length + 1)} ----\n${body.join('\n').trim()}\n`);
-  return `(function () {\n"use strict";\n\n${parts.join('\n')}})();`;
-}
+const esbuildOptions = {
+  entryPoints: [join(root, 'src', 'main.js')],
+  bundle: true,
+  format: 'iife',
+  // Older syntax is rewritten so browsers from about 2020 on can run it.
+  target: ['es2020'],
+  minify: false,
+  write: false,
+  logLevel: 'silent',
+};
 
 function gitDescription() {
   try {
@@ -79,22 +41,22 @@ function gitDescription() {
   }
 }
 
-export function build({ outFile = join(root, 'dist', 'memory-visualizer.html') } = {}) {
+// Puts the bundled script and the CSS into the page and adds the header.
+function assemble(js) {
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const source = pkg.homepage || '';
   let html = readFileSync(join(root, 'src', 'index.html'), 'utf8');
   const css = readFileSync(join(root, 'src', 'style.css'), 'utf8').trim();
-  const js = bundle(join(root, 'src', 'main.js'));
 
-  // String replacements use functions so "$" in the code is never special.
+  // Replacements use functions so "$" in the code is never treated specially.
   const swap = (pattern, replacement) => {
-    if (!pattern.test(html)) throw new Error(`Build: src/index.html has no match for ${pattern}.`);
+    if (!pattern.test(html)) throw new Error(`src/index.html has no match for ${pattern}.`);
     html = html.replace(pattern, () => replacement);
   };
   swap(/<link rel="stylesheet" href="style\.css">/, `<style>\n${css}\n</style>`);
   // "</script" inside the code would end the script tag early.
-  if (/<\/script/i.test(js)) throw new Error('Build: the JavaScript contains "</script", which would break the page.');
-  swap(/<script type="module" src="main\.js"><\/script>/, `<script>\n${js}\n</script>`);
+  if (/<\/script/i.test(js)) throw new Error('The JavaScript contains "</script", which would break the page.');
+  swap(/<script type="module" src="main\.js"><\/script>/, `<script>\n${js.trim()}\n</script>`);
   if (source) swap(/<html lang="en">/, `<html lang="en" data-source="${source}">`);
 
   const header = [
@@ -106,9 +68,8 @@ export function build({ outFile = join(root, 'dist', 'memory-visualizer.html') }
     '  no internet connection and no install.',
     '',
     source ? `  Source: ${source}` : '  Source: the os-memory-visualizer repository.',
-    `  Built from ${gitDescription()} by tools/build.js, which puts`,
-    '  src/index.html, src/style.css and the JavaScript in src/ into this file.',
-    '  To change it, edit src/ and rebuild instead of editing this file.',
+    `  Built from ${gitDescription()} with tools/build.js.`,
+    '  To change it, edit the files in src/ and rebuild instead of editing this file.',
     '',
     '  How the code is split up:',
     '    memory.js    the memory map: blocks, holes, placing and freeing jobs',
@@ -119,17 +80,60 @@ export function build({ outFile = join(root, 'dist', 'memory-visualizer.html') }
     '    main.js      connecting the page controls to all of the above',
     '-->',
   ].join('\n');
-  html = html.replace(/^<!doctype html>\n/i, () => `<!doctype html>\n${header}\n`);
+  return html.replace(/^<!doctype html>\n/i, () => `<!doctype html>\n${header}\n`);
+}
 
+function write(outFile, html) {
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, html);
   return { outFile, bytes: Buffer.byteLength(html) };
 }
 
+export async function build({ outFile = defaultOut } = {}) {
+  const result = await esbuild.build(esbuildOptions);
+  return write(outFile, assemble(result.outputFiles[0].text));
+}
+
+async function watch() {
+  const ctx = await esbuild.context({
+    ...esbuildOptions,
+    // esbuild watches the JavaScript; style.css and index.html are not
+    // imported, so they are added to its watch list here.
+    plugins: [{
+      name: 'write-page',
+      setup(b) {
+        b.onLoad({ filter: /main\.js$/ }, (args) => ({
+          contents: readFileSync(args.path, 'utf8'),
+          loader: 'js',
+          watchFiles: [join(root, 'src', 'style.css'), join(root, 'src', 'index.html')],
+        }));
+        b.onEnd((result) => {
+          if (result.errors.length > 0) {
+            console.error(result.errors.map((e) => e.text).join('\n'));
+            return;
+          }
+          try {
+            const { bytes } = write(defaultOut, assemble(result.outputFiles[0].text));
+            console.log(`${new Date().toLocaleTimeString()}  built ${relative(root, defaultOut)} (${Math.round(bytes / 1024)} KB)`);
+          } catch (e) {
+            console.error(e.message);
+          }
+        });
+      },
+    }],
+  });
+  await ctx.watch();
+  console.log(`Watching src/. Open ${relative(root, defaultOut)} in a browser and reload after each change. Ctrl-C stops.`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    const { outFile, bytes } = build();
-    console.log(`Built ${outFile.slice(root.length + 1)} (${Math.round(bytes / 1024)} KB)`);
+    if (process.argv.includes('--watch')) {
+      await watch();
+    } else {
+      const { outFile, bytes } = await build();
+      console.log(`Built ${relative(root, outFile)} (${Math.round(bytes / 1024)} KB)`);
+    }
   } catch (e) {
     console.error(e.message);
     process.exit(1);

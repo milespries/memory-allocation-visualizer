@@ -5,10 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from '../tools/build.js';
 
-test('the build is one self-contained file with a working script', () => {
+test('the build is one self-contained file with a working script', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'memviz-'));
   try {
-    const { outFile } = build({ outFile: join(dir, 'out.html') });
+    const { outFile } = await build({ outFile: join(dir, 'out.html') });
     const html = readFileSync(outFile, 'utf8');
     assert.doesNotMatch(html, /<link\b/i, 'no linked stylesheets');
     assert.doesNotMatch(html, /<script[^>]*\bsrc=/i, 'no linked scripts');

@@ -209,7 +209,7 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
     { head: 'Average fragmentation', value: (r) => average(r.result.steps.map((s) => s.stats.fragmentation)), show: percent, better: 'low' },
     { head: 'Most holes at once', value: (r) => Math.max(...r.result.steps.map((s) => s.stats.holeCount)), better: 'low' },
   ];
-  const ok = rows.filter((r) => !r.result.error).map((r) => ({ ...r, last: r.result.steps.at(-1) }));
+  const ok = rows.filter((r) => !r.result.error).map((r) => ({ ...r, last: lastOf(r.result.steps) }));
   const bestOf = columns.map((c) => {
     if (!c.better || ok.length < 2) return null;
     const values = ok.map((r) => round(c.value(r)));
@@ -222,7 +222,7 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
       return el('tr', { class: r.id === currentId ? 'current' : null },
         el('td', { text: r.label }), el('td', { colspan: String(columns.length), text: r.result.error.message, style: { textAlign: 'left', whiteSpace: 'normal' } }));
     }
-    const last = r.result.steps.at(-1);
+    const last = lastOf(r.result.steps);
     const row = { ...r, last };
     return el('tr', { class: r.id === currentId ? 'current' : null },
       el('th', { scope: 'row', text: r.label, style: { fontWeight: 'inherit' } }),
@@ -232,6 +232,10 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
       }));
   }));
   table.replaceChildren(head, body);
+}
+
+function lastOf(list) {
+  return list[list.length - 1];
 }
 
 function percent(v) {

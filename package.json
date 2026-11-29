@@ -4,8 +4,15 @@
   "description": "A browser visualizer for contiguous memory allocation: first fit, best fit, worst fit, next fit and your own policy.",
   "type": "module",
   "private": true,
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "node --test",
-    "build": "node tools/build.js"
+    "build": "node tools/build.js",
+    "dev": "node tools/build.js --watch"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }
