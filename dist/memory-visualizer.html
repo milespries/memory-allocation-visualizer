@@ -7,7 +7,7 @@
   no internet connection and no install.
 
   Source: the os-memory-visualizer repository.
-  Built from commit 68e8b16 (2026-11-29) with tools/build.js.
+  Built from commit 0c4ccc8 (2026-11-29) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en">
@@ -128,6 +128,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .step-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .step-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .step-label { margin: 0; font-weight: 600; }
+#score { margin: 0; }
+.guess { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+.guess input { min-height: 0; margin: 0; }
 
 /* The memory bar */
 
@@ -218,6 +221,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .explanation li.small-hole { color: var(--muted); }
 .explanation li.chosen { color: var(--chosen); font-weight: 600; }
 .explanation .prompt { color: var(--chosen); font-weight: 600; }
+.explanation .right { color: var(--chosen); font-weight: 600; }
+.explanation .wrong { color: var(--error); font-weight: 600; }
 .explanation .error { color: var(--error); font-weight: 600; }
 
 .stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; align-content: start; }
@@ -287,7 +292,7 @@ td.best { color: var(--chosen); }
 
 @media print {
   body { background: #ffffff; }
-  .step-buttons, .add-job, #random, #custom-example { display: none; }
+  .step-buttons, .guess, .add-job, #random, #custom-example { display: none; }
   .panel { break-inside: avoid; }
 }
 </style>
@@ -340,7 +345,9 @@ td.best { color: var(--chosen); }
         <button type="button" id="next" class="primary" title="Next step (right arrow)">Next &rarr;</button>
         <button type="button" id="to-end" title="Go to the end (End)">End</button>
       </div>
+      <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
       <p id="step-label" class="step-label" aria-live="polite"></p>
+      <p id="score" class="small" hidden></p>
     </div>
 
     <div id="memory" class="memory"></div>
@@ -397,12 +404,73 @@ td.best { color: var(--chosen); }
     <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation.</p>
     <p><strong>Policies.</strong> <em>First fit</em> takes the first hole from the lowest address that fits. <em>Best fit</em> takes the smallest hole that fits. <em>Worst fit</em> takes the largest hole. <em>Next fit</em> works like first fit but starts looking where the last job was put. In every case the job goes at the start of the hole, and a tie goes to the lower address.</p>
     <p><strong>When nothing fits.</strong> The job either waits in line, or the job that has been in memory longest is removed until the new job fits. Waiting jobs are tried again in arrival order each time a job finishes. A new job that fits goes in right away, even if others are waiting.</p>
+    <p><strong>Guess first.</strong> With a built-in policy, tick <em>Guess first</em> and each time a job arrives, Next stops and asks which hole the policy will put it in. Click a hole, or <em>No hole fits</em> if the job will have to wait or jobs will have to be removed first.</p>
     <p><strong>Your own policy.</strong> <code>choose(holes, job, info)</code> gets the holes in address order (each with <code>start</code>, <code>size</code>, <code>end</code>), the job (<code>name</code>, <code>size</code>) and <code>info</code> (<code>memorySize</code>, <code>lastEnd</code> where the last placed job ended, and <code>jobs</code> in memory). Return a hole to put the job at its start, an address to put it anywhere inside a hole, or <code>null</code> to not place it.</p>
   </section>
 </main>
 
 <script>
 (() => {
+  // src/memory.js
+  var OS = "OS";
+  function createMemory(size, reserved = 0) {
+    if (!Number.isInteger(size) || size < 1) {
+      throw new Error("Memory size must be a whole number of at least 1.");
+    }
+    if (!Number.isInteger(reserved) || reserved < 0 || reserved >= size) {
+      throw new Error("The OS part must be a whole number smaller than the memory size.");
+    }
+    const blocks = [];
+    if (reserved > 0) blocks.push({ start: 0, size: reserved, owner: OS });
+    blocks.push({ start: reserved, size: size - reserved, owner: null });
+    return blocks;
+  }
+  function holesOf(blocks) {
+    return blocks.filter((b) => b.owner === null);
+  }
+  function jobsOf(blocks) {
+    return blocks.filter((b) => b.owner !== null && b.owner !== OS);
+  }
+  function findJob(blocks, name) {
+    return blocks.find((b) => b.owner === name) || null;
+  }
+  function place(blocks, at, owner, size) {
+    const i = blocks.findIndex((b) => b.owner === null && b.start <= at && at + size <= b.start + b.size);
+    if (i < 0) throw new Error(`No hole has room for ${size} at address ${at}.`);
+    const hole = blocks[i];
+    const pieces = [];
+    if (at > hole.start) pieces.push({ start: hole.start, size: at - hole.start, owner: null });
+    pieces.push({ start: at, size, owner });
+    const after = hole.start + hole.size - (at + size);
+    if (after > 0) pieces.push({ start: at + size, size: after, owner: null });
+    return [...blocks.slice(0, i), ...pieces, ...blocks.slice(i + 1)];
+  }
+  function release(blocks, owner) {
+    const freed = blocks.map((b) => b.owner === owner ? { ...b, owner: null } : b);
+    const merged = [];
+    for (const b of freed) {
+      const last = merged[merged.length - 1];
+      if (last && last.owner === null && b.owner === null) {
+        merged[merged.length - 1] = { start: last.start, size: last.size + b.size, owner: null };
+      } else {
+        merged.push(b);
+      }
+    }
+    return merged;
+  }
+  function summarize(blocks) {
+    const total = blocks.reduce((sum, b) => sum + b.size, 0);
+    const holes2 = holesOf(blocks);
+    const free = holes2.reduce((sum, b) => sum + b.size, 0);
+    return {
+      total,
+      inUse: total - free,
+      free,
+      holeCount: holes2.length,
+      largestHole: holes2.reduce((max, b) => Math.max(max, b.size), 0)
+    };
+  }
+
   // src/policies.js
   function fits(hole, job) {
     return hole.size >= job.size;
@@ -539,66 +607,6 @@ function choose(holes, job, info) {
 }`
     }
   ];
-
-  // src/memory.js
-  var OS = "OS";
-  function createMemory(size, reserved = 0) {
-    if (!Number.isInteger(size) || size < 1) {
-      throw new Error("Memory size must be a whole number of at least 1.");
-    }
-    if (!Number.isInteger(reserved) || reserved < 0 || reserved >= size) {
-      throw new Error("The OS part must be a whole number smaller than the memory size.");
-    }
-    const blocks = [];
-    if (reserved > 0) blocks.push({ start: 0, size: reserved, owner: OS });
-    blocks.push({ start: reserved, size: size - reserved, owner: null });
-    return blocks;
-  }
-  function holesOf(blocks) {
-    return blocks.filter((b) => b.owner === null);
-  }
-  function jobsOf(blocks) {
-    return blocks.filter((b) => b.owner !== null && b.owner !== OS);
-  }
-  function findJob(blocks, name) {
-    return blocks.find((b) => b.owner === name) || null;
-  }
-  function place(blocks, at, owner, size) {
-    const i = blocks.findIndex((b) => b.owner === null && b.start <= at && at + size <= b.start + b.size);
-    if (i < 0) throw new Error(`No hole has room for ${size} at address ${at}.`);
-    const hole = blocks[i];
-    const pieces = [];
-    if (at > hole.start) pieces.push({ start: hole.start, size: at - hole.start, owner: null });
-    pieces.push({ start: at, size, owner });
-    const after = hole.start + hole.size - (at + size);
-    if (after > 0) pieces.push({ start: at + size, size: after, owner: null });
-    return [...blocks.slice(0, i), ...pieces, ...blocks.slice(i + 1)];
-  }
-  function release(blocks, owner) {
-    const freed = blocks.map((b) => b.owner === owner ? { ...b, owner: null } : b);
-    const merged = [];
-    for (const b of freed) {
-      const last = merged[merged.length - 1];
-      if (last && last.owner === null && b.owner === null) {
-        merged[merged.length - 1] = { start: last.start, size: last.size + b.size, owner: null };
-      } else {
-        merged.push(b);
-      }
-    }
-    return merged;
-  }
-  function summarize(blocks) {
-    const total = blocks.reduce((sum, b) => sum + b.size, 0);
-    const holes2 = holesOf(blocks);
-    const free = holes2.reduce((sum, b) => sum + b.size, 0);
-    return {
-      total,
-      inUse: total - free,
-      free,
-      holeCount: holes2.length,
-      largestHole: holes2.reduce((max, b) => Math.max(max, b.size), 0)
-    };
-  }
 
   // src/simulate.js
   var MANUAL = { label: "You choose", manual: true };
@@ -847,6 +855,16 @@ function choose(holes, job, info) {
     };
   }
 
+  // src/quiz.js
+  function quizFor(prevStep, step) {
+    if (step.event?.type !== "arrive" || !step.trace) return null;
+    const job = step.trace.job;
+    if (step.placed.length === 0 || step.removedNow > 0) return { job, answer: null };
+    const at = step.blocks.find((b) => b.owner === job.name).start;
+    const hole = prevStep.blocks.find((b) => b.owner === null && b.start <= at && at < b.start + b.size);
+    return { job, answer: hole.start };
+  }
+
   // src/view.js
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -905,10 +923,10 @@ function choose(holes, job, info) {
       else if (px < 46) classes.push("tight");
       if (placed.includes(b.owner)) classes.push("placed");
       if (canPick) classes.push("pickable");
-      const label = kind === "hole" ? `Free hole, ${range(b)}, size ${b.size}` : kind === "os" ? `OS, ${range(b)}, size ${b.size}` : `Job ${b.owner}, ${range(b)}, size ${b.size}. Click to finish it.`;
+      const label = kind === "hole" ? `Free hole, ${range(b)}, size ${b.size}` : kind === "os" ? `OS, ${range(b)}, size ${b.size}` : `Job ${b.owner}, ${range(b)}, size ${b.size}${onJob ? ". Click to finish it." : ""}`;
       const style = { left: pct(b.start, total), width: pct(b.size, total) };
       if (kind === "job") style.background = colors.get(b.owner) || JOB_COLORS[0];
-      const clickable = kind === "job" || canPick;
+      const clickable = kind === "job" && onJob || canPick;
       const node = el(
         clickable ? "button" : "div",
         {
@@ -961,8 +979,10 @@ function choose(holes, job, info) {
       el("span", { class: "key" }, el("span", { class: "badge chosen" }, "1"), "hole chosen")
     );
   }
-  function renderExplanation(container, { step, pending, error, policyLabel: policyLabel2 }) {
-    const parts = [el("h3", { text: step.title })];
+  function renderExplanation(container, { step, pending, error, policyLabel: policyLabel2, verdict: verdict2 }) {
+    const parts = [];
+    if (verdict2) parts.push(el("p", { class: verdict2.right ? "right" : "wrong", text: verdict2.text }));
+    parts.push(el("h3", { text: step.title }));
     step.notes.forEach((n) => parts.push(el("p", { text: n })));
     if (step.trace && step.trace.checks.length > 0) {
       parts.push(el("p", { text: `${policyLabel2} looks for a hole of ${step.trace.job.size} or more:` }));
@@ -978,6 +998,13 @@ function choose(holes, job, info) {
     }
     if (error) parts.push(el("p", { class: "error", text: error.message }));
     container.replaceChildren(...parts);
+  }
+  function renderQuestion(container, { job, policyLabel: policyLabel2, whenFull, onNoHole }) {
+    const removals = whenFull === "remove-oldest" ? " If older jobs have to be removed first, choose No hole fits." : "";
+    container.replaceChildren(
+      el("p", { class: "prompt", text: `Where will ${policyLabel2.toLowerCase()} put ${job.name} (needs ${job.size})? Click a hole, or choose No hole fits.${removals}` }),
+      el("button", { type: "button", onclick: onNoHole, text: "No hole fits" })
+    );
   }
   function renderStats(dl, step, whenFull) {
     const s = step.stats;
@@ -1074,9 +1101,13 @@ function choose(holes, job, info) {
     policyId: "first",
     customSource: POLICY_EXAMPLES[0].source,
     step: 0,
-    seed: 1
+    seed: 1,
+    guess: false
   };
   var choices = /* @__PURE__ */ new Map();
+  var question = null;
+  var verdict = null;
+  var score = { right: 0, asked: 0 };
   var run = null;
   function compute() {
     const { events, errors } = parseWorkload(state.text);
@@ -1100,9 +1131,14 @@ function choose(holes, job, info) {
     if (state.policyId === "manual") return "You";
     return POLICIES[state.policyId].label;
   }
+  function guessing() {
+    return state.guess && state.policyId in POLICIES;
+  }
   function update() {
     run = compute();
     state.step = Math.max(0, Math.min(state.step, run.result.steps.length - 1));
+    question = null;
+    verdict = null;
     render();
   }
   function render() {
@@ -1113,31 +1149,65 @@ function choose(holes, job, info) {
     const pending = atLast ? result.pending : null;
     const error = atLast ? result.error : null;
     const stuck = Boolean(pending || error);
-    $("step-label").textContent = `Step ${state.step} of ${steps.length - 1}${pending ? ": where should the next job go?" : ""}`;
+    const ask = pending ? ": where should the next job go?" : question ? ": where will the next job go?" : "";
+    $("step-label").textContent = `Step ${state.step} of ${steps.length - 1}${ask}`;
     $("to-start").disabled = state.step === 0;
     $("back").disabled = state.step === 0;
-    $("next").disabled = atLast;
+    $("next").disabled = atLast || Boolean(question);
     $("to-end").disabled = atLast;
+    $("guess").disabled = !(state.policyId in POLICIES);
+    $("score").hidden = !guessing() || score.asked === 0;
+    $("score").textContent = `${score.right} of ${score.asked} right`;
+    const choosing = Boolean(pending || question);
     renderMemory($("memory"), {
       blocks: pending ? pending.blocks : step.blocks,
       colors,
-      checks: pending ? [] : step.trace ? step.trace.checks : [],
-      placed: pending ? [] : step.placed,
-      pickable: pending ? pending.holes : null,
-      onJob: stuck ? null : finishJob,
-      onHole: pickHole
+      checks: choosing ? [] : step.trace ? step.trace.checks : [],
+      placed: choosing ? [] : step.placed,
+      pickable: pending ? pending.holes : question ? holesOf(step.blocks) : null,
+      onJob: stuck || question ? null : finishJob,
+      onHole: question ? guessHole : pickHole
     });
-    renderExplanation($("explanation"), { step, pending, error, policyLabel: policyLabel() });
+    if (question) {
+      renderQuestion($("explanation"), { job: question.job, policyLabel: policyLabel(), whenFull: state.whenFull, onNoHole: () => guessHole(null) });
+    } else {
+      renderExplanation($("explanation"), { step, pending, error, policyLabel: policyLabel(), verdict });
+    }
     renderStats($("stats"), step, state.whenFull);
     renderHistory($("history"), { steps, current: state.step, colors, onPick: goTo });
     renderCompare($("compare"), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
     $("workload-errors").replaceChildren(...run.errors.map((e) => Object.assign(document.createElement("p"), { textContent: e.message })));
     $("custom-error").textContent = run.customError || "";
     $("custom-panel").classList.toggle("inactive", state.policyId !== "custom");
-    for (const node of $("add-job").elements) node.disabled = stuck;
+    for (const node of $("add-job").elements) node.disabled = stuck || Boolean(question);
   }
   function goTo(index) {
+    question = null;
+    verdict = null;
     state.step = Math.max(0, Math.min(index, run.result.steps.length - 1));
+    render();
+  }
+  function next() {
+    if (question) return;
+    const steps = run.result.steps;
+    const quiz = guessing() && state.step + 1 < steps.length ? quizFor(steps[state.step], steps[state.step + 1]) : null;
+    if (!quiz) {
+      goTo(state.step + 1);
+      return;
+    }
+    question = quiz;
+    verdict = null;
+    render();
+    $("explanation").querySelector("button").focus();
+  }
+  function guessHole(start) {
+    const { job, answer } = question;
+    const right = start === answer;
+    score = { right: score.right + (right ? 1 : 0), asked: score.asked + 1 };
+    const text = right ? "Right." : answer === null ? `Wrong. No hole fits ${job.name}.` : `Wrong. ${policyLabel()} puts ${job.name} in the hole at ${answer}.`;
+    verdict = { right, text };
+    question = null;
+    state.step += 1;
     render();
   }
   function insertEvent(line) {
@@ -1145,9 +1215,9 @@ function choose(holes, job, info) {
     for (const e of run.events) {
       if (e.auto) lines[e.line - 1] = lines[e.line - 1].replace(/^\s*\d+/, `${e.name} ${e.size}`);
     }
-    const next = run.events[state.step];
-    if (next && state.step < run.result.steps.length - 1) {
-      lines.splice(next.line - 1, 0, line);
+    const next2 = run.events[state.step];
+    if (next2 && state.step < run.result.steps.length - 1) {
+      lines.splice(next2.line - 1, 0, line);
     } else {
       while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
       lines.push(line);
@@ -1279,16 +1349,26 @@ function choose(holes, job, info) {
     });
     $("to-start").addEventListener("click", () => goTo(0));
     $("back").addEventListener("click", () => goTo(state.step - 1));
-    $("next").addEventListener("click", () => goTo(state.step + 1));
+    $("next").addEventListener("click", next);
     $("to-end").addEventListener("click", () => goTo(Infinity));
     document.addEventListener("keydown", (event) => {
       if (event.target.closest?.("input, textarea, select")) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
-      const moves = { ArrowRight: state.step + 1, ArrowLeft: state.step - 1, Home: 0, End: Infinity };
-      if (event.key in moves) {
+      const moves = { ArrowLeft: state.step - 1, Home: 0, End: Infinity };
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        next();
+      } else if (event.key in moves) {
         event.preventDefault();
         goTo(moves[event.key]);
       }
+    });
+    $("guess").addEventListener("change", () => {
+      state.guess = $("guess").checked;
+      question = null;
+      verdict = null;
+      score = { right: 0, asked: 0 };
+      render();
     });
     $("add-job").addEventListener("submit", addJob);
     $("add-name").addEventListener("input", () => $("add-name").setCustomValidity(""));
@@ -1314,6 +1394,7 @@ function choose(holes, job, info) {
     $("reserved").removeAttribute("aria-invalid");
     $("policy").value = state.policyId;
     $("when-full").value = state.whenFull;
+    $("guess").checked = state.guess;
     $("workload").value = state.text;
     $("custom-source").value = state.customSource;
     syncExample();
