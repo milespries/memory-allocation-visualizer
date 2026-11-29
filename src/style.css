@@ -95,6 +95,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .setup { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
+.setup .errors { flex-basis: 100%; grid-column: 1 / -1; margin: 0; }
+input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 
 /* The memory bar */
 

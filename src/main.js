@@ -234,6 +234,9 @@ function setSizes() {
   const reservedOk = reserved.value !== '' && Number.isInteger(r) && r >= 0 && (!sizeOk || r < s);
   size.setAttribute('aria-invalid', String(!sizeOk));
   reserved.setAttribute('aria-invalid', String(!reservedOk));
+  $('setup-error').textContent = !sizeOk ? `Memory size must be a whole number from 1 to ${MAX_MEMORY}.`
+    : !reservedOk ? (r >= s ? 'OS reserved must be less than memory size.' : 'OS reserved must be a whole number, 0 or more.')
+    : '';
   if (!sizeOk || !reservedOk) return;
   state.memorySize = s;
   state.reserved = r;
@@ -375,6 +378,7 @@ function syncInputs() {
   $('reserved').value = String(state.reserved);
   $('memory-size').removeAttribute('aria-invalid');
   $('reserved').removeAttribute('aria-invalid');
+  $('setup-error').textContent = '';
   $('policy').value = state.policyId;
   $('when-full').value = state.whenFull;
   $('guess').checked = state.guess;
