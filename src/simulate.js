@@ -17,7 +17,9 @@ import { createMemory, holesOf, jobsOf, findJob, place, release, summarize } fro
 //   events                from parseWorkload
 //   choices               for MANUAL: a Map from choiceKey() to an address
 // Returns { steps, pending, error }:
-//   steps    step 0 is the starting memory, then one step per event
+//   steps    step 0 is the starting memory, then one step per event. Each
+//            step has notes (what happened before the search, such as
+//            removals), trace (the search), and outcome (what came of it)
 //   pending  set when MANUAL needs the user to pick a hole; the run stops there
 //   error    set when a written policy fails; the run stops there
 export const MANUAL = { label: 'You choose', manual: true };
@@ -59,6 +61,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       },
       removedNow: 0,
       placed: [],
+      outcome: [],
       ...extra,
     });
   };
@@ -84,7 +87,9 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       jobs: jobsOf(blocks).map((b) => ({ name: b.owner, start: b.start, size: b.size })),
     };
     const result = policy.choose(holes, job, info);
-    return { at: result.at, trace: { job, checks: result.checks, reason: result.reason } };
+    const at = result.at;
+    const checks = result.checks.map((c) => ({ ...c, chosen: at !== null && c.start <= at && at < c.start + c.size }));
+    return { at, trace: { job, checks, reason: result.reason } };
   };
 
   const load = (job, at) => {
@@ -123,17 +128,15 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       waiting.push({ ...job, since: k });
       everWaited.add(job.name);
       const { free } = summarize(blocks);
-      notes.push(
-        free >= job.size
-          ? `${job.name} has to wait. ${free} is free in all, but no single hole is ${job.size} or bigger.`
-          : `${job.name} has to wait. Only ${free} is free.`,
-      );
-      snapshot(event, k, title, notes, trace, { removedNow });
+      const outcome = free >= job.size
+        ? `${job.name} has to wait. ${free} is free in all, but no single hole is ${job.size} or bigger.`
+        : `${job.name} has to wait. Only ${free} is free.`;
+      snapshot(event, k, title, notes, trace, { removedNow, outcome: [outcome] });
       return;
     }
     load(job, at);
-    notes.push(`${job.name} is loaded at ${at} to ${at + job.size - 1}.`);
-    snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name] });
+    const outcome = `${job.name} is loaded at ${at} to ${at + job.size - 1}.`;
+    snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name], outcome: [outcome] });
   };
 
   const finish = (event, k) => {
@@ -155,6 +158,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
 
     // Try the waiting jobs again, in arrival order.
     const placed = [];
+    const outcome = [];
     let trace = null;
     for (const job of [...waiting]) {
       const result = decide(job, k);
@@ -163,10 +167,10 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         waiting = waiting.filter((w) => w.name !== job.name);
         placed.push(job.name);
         trace = result.trace;
-        notes.push(`${job.name} was waiting and fits now. It is loaded at ${result.at}.`);
+        outcome.push(`${job.name} was waiting and fits now. It is loaded at ${result.at}.`);
       }
     }
-    snapshot(event, k, title, notes, trace, { placed });
+    snapshot(event, k, title, notes, trace, { placed, outcome });
   };
 
   let pending = null;
@@ -189,6 +193,6 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
 
 function startNote(size, reserved) {
   return reserved > 0
-    ? `Memory has ${size} in all. The OS keeps addresses 0 to ${reserved - 1}, and the rest is one free hole.`
+    ? `Memory has ${size} in all. The OS keeps ${reserved === 1 ? 'address 0' : `addresses 0 to ${reserved - 1}`}, and the rest is one free hole.`
     : `Memory has ${size} in all, and all of it is one free hole.`;
 }

@@ -138,7 +138,7 @@ test('odd events are explained instead of breaking the run', () => {
   const { events } = parseWorkload('A 5\nA 3\nZ done\nB 50\nC 6\nC done');
   const result = simulate({ memorySize: 10, policy: POLICIES.first, events });
   assert.equal(result.error, null);
-  const notes = result.steps.slice(1).map((s) => s.notes.join(' '));
+  const notes = result.steps.slice(1).map((s) => [...s.notes, ...s.outcome].join(' '));
   assert.match(notes[1], /already a job named A/);
   assert.match(notes[2], /isn't in memory/);
   assert.match(notes[3], /can never be loaded/);
