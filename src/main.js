@@ -8,7 +8,7 @@ import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
 import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
 import { quizFor } from './quiz.js';
-import { colorMap, renderMemory, renderExplanation, renderQuestion, renderStats, renderHistory, renderCompare } from './view.js';
+import { setChildren, colorMap, renderMemory, renderExplanation, renderQuestion, renderStats, renderHistory, renderCompare } from './view.js';
 
 const MAX_MEMORY = 100000;
 const $ = (id) => document.getElementById(id);
@@ -113,7 +113,7 @@ function render() {
   renderHistory($('history'), { steps, current: state.step, colors, onPick: pickStep });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
 
-  $('workload-errors').replaceChildren(...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
+  setChildren($('workload-errors'), ...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
   $('custom-error').textContent = run.customError || '';
   for (const node of $('add-job').elements) node.disabled = stuck || Boolean(question);
 }

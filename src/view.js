@@ -14,11 +14,17 @@ function el(tag, props = {}, ...children) {
     else if (key === 'text') node.textContent = value;
     else node.setAttribute(key, value === true ? '' : value);
   }
-  for (const child of children.flat()) {
+  for (const child of [].concat(...children)) {
     if (child === null || child === undefined || child === false) continue;
     node.append(typeof child === 'string' || typeof child === 'number' ? String(child) : child);
   }
   return node;
+}
+
+// Swaps in new children for a node, in a way older browsers support too.
+export function setChildren(node, ...children) {
+  node.textContent = '';
+  node.append(...children);
 }
 
 // Light colors that dark text reads well on, in both themes.
@@ -98,7 +104,7 @@ export function renderMemory(container, { blocks, colors, checks = [], placed = 
     bar.append(node);
   });
 
-  container.replaceChildren(bar, renderAddresses(blocks, total, barWidth));
+  setChildren(container, bar, renderAddresses(blocks, total, barWidth));
 }
 
 // Start address of every block, skipping any that would overlap.
@@ -144,12 +150,12 @@ export function renderExplanation(container, { step, pending, error, verdict, hi
   }
   if (error) parts.push(el('p', { class: 'error', text: error.message }));
   if (hint) parts.push(el('p', { class: 'prompt', text: hint }));
-  container.replaceChildren(...parts);
+  setChildren(container, ...parts);
 }
 
 export function renderQuestion(container, { job, policyLabel, whenFull, onNoHole }) {
   const removals = whenFull === 'remove-oldest' ? ' If older jobs must be removed first, pick No hole fits.' : '';
-  container.replaceChildren(
+  setChildren(container,
     el('h3', { text: `${job.name} arrives (needs ${job.size})`, tabindex: '-1' }),
     el('p', { class: 'prompt', text: `Where will ${policyLabel.toLowerCase()} put it? Click a hole.${removals}` }),
     el('button', { type: 'button', onclick: onNoHole, text: 'No hole fits' }),
@@ -166,7 +172,7 @@ export function renderStats(dl, step, whenFull) {
       ? ['Waiting', step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(', ') : 'none']
       : ['Removed so far', String(s.removedSoFar)],
   ];
-  dl.replaceChildren(...rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v }))));
+  setChildren(dl, ...rows.map(([k, v]) => el('div', {}, el('dt', { text: k }), el('dd', { text: v }))));
 }
 
 function shortLabel(step) {
@@ -197,7 +203,7 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
       onclick: () => onPick(step.index),
     }, el('span', { class: 'label', text: `${step.index}`, 'aria-hidden': 'true' }), el('span', { class: 'event', text: shortLabel(step), 'aria-hidden': 'true' }), mini);
   });
-  container.replaceChildren(...rows);
+  setChildren(container, ...rows);
   const active = rows[current];
   if (active) {
     // Keep the current row in view inside the scrolling list only.
@@ -240,7 +246,7 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
       return el('td', { class: v === best[i] ? 'best' : null, text: String(v) });
     }));
   }));
-  table.replaceChildren(head, body);
+  setChildren(table, head, body);
 }
 
 function holes(n) {

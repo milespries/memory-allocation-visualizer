@@ -21,8 +21,9 @@ const esbuildOptions = {
   entryPoints: [join(root, 'src', 'main.js')],
   bundle: true,
   format: 'iife',
-  // Older syntax is rewritten so browsers from about 2020 on can run it.
-  target: ['es2020'],
+  // Newer syntax such as ?. and ?? is rewritten so browsers from about 2017
+  // on can run it.
+  target: ['es2017'],
   minify: false,
   write: false,
   logLevel: 'silent',
@@ -31,9 +32,12 @@ const esbuildOptions = {
 function gitDescription() {
   try {
     const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-    const commit = git('log', '-1', '--format=%h');
-    const date = git('log', '-1', '--format=%cs');
-    const dirty = git('status', '--porcelain', '--', 'src', 'tools', 'package.json') !== '';
+    // The last commit that changed what goes into the build, so building
+    // again from the same source gives the same file.
+    const inputs = ['--', 'src', 'tools', 'package.json', 'package-lock.json'];
+    const commit = git('log', '-1', '--format=%h', ...inputs);
+    const date = git('log', '-1', '--format=%cs', ...inputs);
+    const dirty = git('status', '--porcelain', ...inputs) !== '';
     return `commit ${commit} (${date})${dirty ? ' plus uncommitted changes' : ''}`;
   } catch {
     return 'a copy of the source that is not in git';
