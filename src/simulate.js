@@ -49,10 +49,9 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
   let removedTotal = 0;
 
   const steps = [];
-  const makeStep = (event, eventIndex, title, notes, trace, extra = {}) => ({
+  const makeStep = (event, title, notes, trace, extra = {}) => ({
     index: steps.length,
     event,
-    eventIndex,
     title,
     notes,
     trace,
@@ -60,7 +59,6 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     waiting: waiting.map((j) => ({ ...j })),
     stats: {
       ...summarize(blocks),
-      waitingNow: waiting.length,
       waitedSoFar: everWaited.size,
       removedSoFar: removedTotal,
     },
@@ -71,7 +69,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
   });
   const snapshot = (...args) => steps.push(makeStep(...args));
 
-  snapshot(null, -1, 'Start', [startNote(memorySize, reserved)], null);
+  snapshot(null, 'Start', [startNote(memorySize, reserved)], null);
 
   // Asks the policy (or the user) where the job goes.
   // Returns { at, trace }, with at = null when it doesn't fit anywhere.
@@ -87,7 +85,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       const ok = at !== undefined && holes.some((h) => h.start <= at && at + job.size <= h.start + h.size);
       if (!ok) {
         const { title, notes, ...extra } = soFar;
-        throw new Pending({ key, job, holes: fitting, step: makeStep(events[eventIndex], eventIndex, title, notes, null, extra) });
+        throw new Pending({ key, job, holes: fitting, step: makeStep(events[eventIndex], title, notes, null, extra) });
       }
       return { at, trace: { job, checks: [], reason: `You put it at ${at}.` } };
     }
@@ -112,11 +110,11 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     const job = { name: event.name, size: event.size };
     const title = `${job.name} arrives (needs ${job.size})`;
     if (findJob(blocks, job.name) || waiting.some((w) => w.name === job.name)) {
-      snapshot(event, k, title, [`There is already a job named ${job.name}, so this line is skipped.`], null);
+      snapshot(event, title, [`There is already a job named ${job.name}, so this line is skipped.`], null);
       return;
     }
     if (job.size > memorySize - reserved) {
-      snapshot(event, k, title, [`${job.name} is bigger than all the memory jobs can use (${memorySize - reserved}), so it can never be loaded.`], null);
+      snapshot(event, title, [`${job.name} is bigger than all the memory jobs can use (${memorySize - reserved}), so it can never be loaded.`], null);
       return;
     }
 
@@ -144,12 +142,12 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       const outcome = largestHole >= job.size ? `${job.name} has to wait: your policy placed nothing.`
         : free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.`
         : `${job.name} has to wait: only ${free} is free.`;
-      snapshot(event, k, title, notes, trace, { removedNow, outcome: [outcome] });
+      snapshot(event, title, notes, trace, { removedNow, outcome: [outcome] });
       return;
     }
     load(job, at);
     const outcome = `${job.name} goes in at ${at} to ${at + job.size - 1}.`;
-    snapshot(event, k, title, notes, trace, { removedNow, placed: [job.name], outcome: [outcome] });
+    snapshot(event, title, notes, trace, { removedNow, placed: [job.name], outcome: [outcome] });
   };
 
   const finish = (event, k) => {
@@ -157,12 +155,12 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     const title = `${name} finishes`;
     if (waiting.some((w) => w.name === name)) {
       waiting = waiting.filter((w) => w.name !== name);
-      snapshot(event, k, title, [`${name} was still waiting, so it leaves the line without running.`], null);
+      snapshot(event, title, [`${name} was still waiting, so it leaves the line without running.`], null);
       return;
     }
     const block = findJob(blocks, name);
     if (!block) {
-      snapshot(event, k, title, [`${name} isn't in memory, so nothing changes.`], null);
+      snapshot(event, title, [`${name} isn't in memory, so nothing changes.`], null);
       return;
     }
     blocks = release(blocks, name);
@@ -187,7 +185,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         outcome.push(`${job.name} was waiting and fits now. It goes in at ${result.at} to ${result.at + job.size - 1}.`);
       }
     }
-    snapshot(event, k, title, notes, trace, { placed, outcome });
+    snapshot(event, title, notes, trace, { placed, outcome });
   };
 
   let pending = null;

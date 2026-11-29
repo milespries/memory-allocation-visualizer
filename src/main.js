@@ -3,7 +3,7 @@
 // change, which keeps this file simple: there is one state object, and
 // every change ends with update().
 
-import { holesOf } from './memory.js';
+import { OS, holesOf } from './memory.js';
 import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
 import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
@@ -220,7 +220,7 @@ function addJob(event) {
   const inUse = step.blocks.some((b) => b.owner === name) || step.waiting.some((j) => j.name === name);
   const later = run.events.some((e, i) => i >= state.step && e.type === 'arrive' && e.name === name);
   let problem = '';
-  if (!NAME.test(name) || name === 'OS') problem = 'Use a name that starts with a letter, like A or J2.';
+  if (!NAME.test(name) || name === OS) problem = 'Use a name that starts with a letter, like A or J2.';
   else if (inUse) problem = `${name} is already in memory or waiting.`;
   else if (later) problem = `${name} arrives later in the job list. Pick another name.`;
   if (problem) {
@@ -343,7 +343,7 @@ function setupControls() {
   $('to-end').addEventListener('click', () => goTo(Infinity));
 
   document.addEventListener('keydown', (event) => {
-    if (event.target.closest?.('input, textarea, select')) return;
+    if (event.target.closest('input, textarea, select')) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const moves = { ArrowLeft: state.step - 1, Home: 0, End: Infinity };
     if (event.key === 'ArrowRight') {

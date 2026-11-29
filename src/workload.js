@@ -10,11 +10,11 @@
 // Anything after # is a comment. Blank lines are skipped.
 // Unnamed jobs get A, B, C, ... skipping names that other arrivals use.
 
+import { OS } from './memory.js';
+
 const FINISH_WORDS = new Set(['done', 'completes', 'complete', 'finishes', 'finish', 'ends', 'end', 'leaves', 'exits']);
 export const NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const SIZE = /^[0-9]+$/;
-// The memory map uses this name for the operating system's part.
-const RESERVED_NAME = 'OS';
 
 export function parseWorkload(text) {
   const events = [];
@@ -38,8 +38,8 @@ export function parseWorkload(text) {
 
     if (event === null) {
       errors.push({ line, message: `Line ${line}: "${raw.trim()}" isn't an event. Try "A 15" or "A done".` });
-    } else if (event.name === RESERVED_NAME) {
-      errors.push({ line, message: `Line ${line}: "${RESERVED_NAME}" is the name for the operating system's memory.` });
+    } else if (event.name === OS) {
+      errors.push({ line, message: `Line ${line}: "${OS}" is the name for the operating system's memory.` });
     } else if (event.type === 'arrive' && event.size < 1) {
       errors.push({ line, message: `Line ${line}: a job needs a size of at least 1.` });
     } else {
@@ -139,7 +139,9 @@ G 40`,
 // A random workload that is the same every time for the same seed.
 // Jobs arrive with sizes in [minSize, maxSize]; after each arrival there is a
 // chance that one of the jobs still running finishes.
-export function randomWorkload({ seed = 1, count = 20, minSize = 5, maxSize = 40, finishChance = 0.5 } = {}) {
+const FINISH_CHANCE = 0.5;
+
+export function randomWorkload({ seed = 1, count = 20, minSize = 5, maxSize = 40 } = {}) {
   const random = mulberry32(seed);
   const names = autoNames();
   const running = [];
@@ -149,7 +151,7 @@ export function randomWorkload({ seed = 1, count = 20, minSize = 5, maxSize = 40
     const size = minSize + Math.floor(random() * (maxSize - minSize + 1));
     lines.push(`${name} ${size}`);
     running.push(name);
-    if (running.length > 1 && random() < finishChance) {
+    if (running.length > 1 && random() < FINISH_CHANCE) {
       // Never the job that just arrived.
       const [done] = running.splice(Math.floor(random() * (running.length - 1)), 1);
       lines.push(`${done} done`);

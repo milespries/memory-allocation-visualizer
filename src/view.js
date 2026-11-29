@@ -220,18 +220,15 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
 export function renderCompare(table, { rows, currentId, whenFull }) {
   const columns = [
     whenFull === 'wait'
-      ? { head: 'Jobs that waited', value: (s) => s.waitedSoFar, lowestBest: true }
-      : { head: 'Jobs removed', value: (s) => s.removedSoFar, lowestBest: true },
+      ? { head: 'Jobs that waited', value: (s) => s.waitedSoFar }
+      : { head: 'Jobs removed', value: (s) => s.removedSoFar },
     { head: 'Free', value: (s) => s.free },
     { head: 'Holes', value: (s) => s.holeCount },
     // With no holes there is no largest hole, and 0 would read as the worst result.
     { head: 'Largest hole', value: (s) => (s.holeCount > 0 ? s.largestHole : '–') },
   ];
   const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
-  const best = columns.map((c) => {
-    if (!c.lowestBest || finals.size < 2) return null;
-    return Math.min(...[...finals.values()].map(c.value));
-  });
+  const best = finals.size < 2 ? null : Math.min(...[...finals.values()].map(columns[0].value));
 
   const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Policy' }), columns.map((c) => el('th', { scope: 'col', text: c.head }))));
   const body = el('tbody', {}, rows.map((r) => {
@@ -243,7 +240,7 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
     const stats = finals.get(r.id);
     return el('tr', { class: rowClass }, label, columns.map((c, i) => {
       const v = c.value(stats);
-      return el('td', { class: v === best[i] ? 'best' : null, text: String(v) });
+      return el('td', { class: i === 0 && v === best ? 'best' : null, text: String(v) });
     }));
   }));
   setChildren(table, head, body);
