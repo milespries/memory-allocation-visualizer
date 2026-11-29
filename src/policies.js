@@ -71,9 +71,9 @@ function nextFitReason(lastEnd, hole, wrapped) {
   const rest = 'and takes the first hole that fits.';
   if (!hole) return `Next fit starts where the last job ended ${rest}`;
   if (lastEnd === null) return `No job has been placed yet, so next fit starts with the hole at ${hole.start} ${rest}`;
-  if (wrapped) return `The last job ended at ${lastEnd}, with no hole after it, so next fit wraps around to the hole at ${hole.start} ${rest}`;
-  if (hole.start < lastEnd) return `The last job ended at ${lastEnd}, inside the hole at ${hole.start}, so next fit starts with that hole ${rest}`;
-  return `The last job ended at ${lastEnd}, so next fit starts with the hole at ${hole.start} ${rest}`;
+  if (wrapped) return `The last job ended at ${lastEnd - 1}, with no hole after it, so next fit wraps around to the hole at ${hole.start} ${rest}`;
+  if (hole.start < lastEnd) return `The last job ended at ${lastEnd - 1}, inside the hole at ${hole.start}, so next fit starts with that hole ${rest}`;
+  return `The last job ended at ${lastEnd - 1}, so next fit starts with the hole at ${hole.start} ${rest}`;
 }
 
 export const POLICIES = {
@@ -137,7 +137,7 @@ export const POLICY_EXAMPLES = [
     name: 'First fit (a starting point)',
     source: `// holes: the free blocks, lowest address first. Each has start, size and end.
 // job: the job to place, with name and size.
-// info: memorySize, lastEnd (where the last job placed ended) and jobs.
+// info: memorySize, lastEnd (the address just after the last job placed) and jobs.
 // Return a hole, an address, or null to not place the job.
 function choose(holes, job, info) {
   for (const hole of holes) {

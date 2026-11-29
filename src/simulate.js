@@ -122,7 +122,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     let removedNow = 0;
     let { at, trace } = decide(job, k, { title, notes });
     if (at === null && whenFull === 'remove-oldest') {
-      const { free } = summarize(blocks);
+      const { free, largestHole } = summarize(blocks);
       while (at === null && loadOrder.length > 0) {
         const oldest = loadOrder.shift();
         const size = findJob(blocks, oldest).size;
@@ -130,6 +130,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         removedNow++;
         removedTotal++;
         notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`
+          : largestHole >= job.size ? `Your policy placed nothing, so the oldest job, ${oldest} (${size}), is removed.`
           : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.`
           : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
         ({ at, trace } = decide(job, k, { title, notes }));

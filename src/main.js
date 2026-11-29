@@ -85,7 +85,7 @@ function render() {
   const error = atLast ? result.error : null;
   const stuck = Boolean(pending || error);
 
-  $('step-label').textContent = `Step ${state.step} of ${steps.length - 1}`;
+  $('step-label').textContent = steps.length === 1 && !stuck ? 'No jobs' : `Step ${state.step} of ${steps.length - 1}`;
   $('to-start').disabled = state.step === 0;
   $('back').disabled = state.step === 0;
   $('next').disabled = atLast || Boolean(question);

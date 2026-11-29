@@ -208,6 +208,6 @@ test('next fit says which hole its search starts with', () => {
   const { events } = parseWorkload('A 20\nB 20\nB done\nC 5');
   const { steps } = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.next, events });
   const c = steps.at(-1);
-  assert.match(c.trace.reason, /ended at 50, inside the hole at 30, so next fit starts with that hole/);
+  assert.match(c.trace.reason, /ended at 49, inside the hole at 30, so next fit starts with that hole/);
   assert.match(c.outcome[0], /goes in at 30/);
 });
