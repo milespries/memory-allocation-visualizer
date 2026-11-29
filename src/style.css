@@ -201,6 +201,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   display: grid;
   grid-template-columns: 2.5em 5.5em minmax(0, 1fr);
   align-items: center;
+  flex-shrink: 0;
   padding: 1px 6px;
   min-height: 0;
   border: 0;
