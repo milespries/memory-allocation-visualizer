@@ -36,7 +36,9 @@ class Pending {
 //   steps    step 0 is the starting memory, then one step per event. Each
 //            step has notes (what happened before the search, such as
 //            removals), trace (the search), and outcome (what came of it)
-//   pending  set when MANUAL needs the user to pick a hole; the run stops there
+//   pending  set when MANUAL needs the user to pick a hole; the run stops
+//            there. The last step is then the event waiting for the pick,
+//            showing memory and what happened up to that moment
 //   error    set when a written policy fails; the run stops there
 export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', events, choices = new Map() }) {
   let blocks = createMemory(memorySize, reserved);
@@ -47,34 +49,35 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
   let removedTotal = 0;
 
   const steps = [];
-  const snapshot = (event, eventIndex, title, notes, trace, extra = {}) => {
-    steps.push({
-      index: steps.length,
-      event,
-      eventIndex,
-      title,
-      notes,
-      trace,
-      blocks,
-      waiting: waiting.map((j) => ({ ...j })),
-      stats: {
-        ...summarize(blocks),
-        waitingNow: waiting.length,
-        waitedSoFar: everWaited.size,
-        removedSoFar: removedTotal,
-      },
-      removedNow: 0,
-      placed: [],
-      outcome: [],
-      ...extra,
-    });
-  };
+  const makeStep = (event, eventIndex, title, notes, trace, extra = {}) => ({
+    index: steps.length,
+    event,
+    eventIndex,
+    title,
+    notes,
+    trace,
+    blocks,
+    waiting: waiting.map((j) => ({ ...j })),
+    stats: {
+      ...summarize(blocks),
+      waitingNow: waiting.length,
+      waitedSoFar: everWaited.size,
+      removedSoFar: removedTotal,
+    },
+    removedNow: 0,
+    placed: [],
+    outcome: [],
+    ...extra,
+  });
+  const snapshot = (...args) => steps.push(makeStep(...args));
 
   snapshot(null, -1, 'Start', [startNote(memorySize, reserved)], null);
 
   // Asks the policy (or the user) where the job goes.
   // Returns { at, trace }, with at = null when it doesn't fit anywhere.
-  const decide = (job, eventIndex) => {
+  // soFar is what the event has done up to now ({ title, notes, placed,
+  // outcome }), for the step shown while the user picks.
+  const decide = (job, eventIndex, soFar) => {
     const holes = holesOf(blocks).map((h) => ({ start: h.start, size: h.size }));
     if (policy.manual) {
       const fitting = holes.filter((h) => h.size >= job.size);
@@ -82,7 +85,10 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       const key = choiceKey(eventIndex, job.name);
       const at = choices.get(key);
       const ok = at !== undefined && holes.some((h) => h.start <= at && at + job.size <= h.start + h.size);
-      if (!ok) throw new Pending({ eventIndex, key, job, holes: fitting, blocks });
+      if (!ok) {
+        const { title, notes, ...extra } = soFar;
+        throw new Pending({ key, job, holes: fitting, step: makeStep(events[eventIndex], eventIndex, title, notes, null, extra) });
+      }
       return { at, trace: { job, checks: [], reason: `You put it at ${at}.` } };
     }
     const info = {
@@ -116,7 +122,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
 
     const notes = [];
     let removedNow = 0;
-    let { at, trace } = decide(job, k);
+    let { at, trace } = decide(job, k, { title, notes });
     if (at === null && whenFull === 'remove-oldest') {
       while (at === null && loadOrder.length > 0) {
         const oldest = loadOrder.shift();
@@ -127,7 +133,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         notes.push(removedNow === 1
           ? `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`
           : `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`);
-        ({ at, trace } = decide(job, k));
+        ({ at, trace } = decide(job, k, { title, notes }));
       }
     }
     if (at === null) {
@@ -171,7 +177,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     const outcome = [];
     let trace = null;
     for (const job of [...waiting]) {
-      const result = decide(job, k);
+      const result = decide(job, k, { title, notes, placed, outcome });
       if (result.at !== null) {
         load(job, result.at);
         waiting = waiting.filter((w) => w.name !== job.name);
@@ -191,7 +197,9 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       else finish(events[k], k);
     } catch (e) {
       if (e instanceof Pending) {
-        pending = { ...e.info, stepIndex: steps.length };
+        const { step, ...info } = e.info;
+        pending = { ...info, stepIndex: steps.length };
+        steps.push(step);
       } else {
         error = { eventIndex: k, message: e.message };
       }

@@ -137,7 +137,9 @@ export function renderExplanation(container, { step, pending, error, verdict, hi
   }
   step.outcome.forEach((n) => parts.push(el('p', { class: 'outcome', text: n })));
   if (pending) {
-    parts.push(el('p', { class: 'prompt', text: `${pending.job.name} needs ${pending.job.size}. Click a green hole to put it there.` }));
+    const { name, size } = pending.job;
+    const who = step.waiting.some((j) => j.name === name) ? `${name} was waiting and needs ${size}.` : `${name} needs ${size}.`;
+    parts.push(el('p', { class: 'prompt', text: `${who} Click an outlined hole to put it there.` }));
   }
   if (error) parts.push(el('p', { class: 'error', text: error.message }));
   if (hint) parts.push(el('p', { class: 'prompt', text: hint }));

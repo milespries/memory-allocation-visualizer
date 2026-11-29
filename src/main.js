@@ -96,7 +96,7 @@ function render() {
 
   const choosing = Boolean(pending || question);
   renderMemory($('memory'), {
-    blocks: pending ? pending.blocks : step.blocks,
+    blocks: step.blocks,
     colors,
     checks: choosing ? [] : step.trace ? step.trace.checks : [],
     placed: choosing ? [] : step.placed,

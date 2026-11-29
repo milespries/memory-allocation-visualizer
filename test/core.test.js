@@ -126,7 +126,8 @@ test('remove the oldest takes out jobs until the new one fits', () => {
 test('you-choose mode stops for a choice, then uses it', () => {
   const { events } = parseWorkload('A 4\nB 2');
   const first = simulate({ memorySize: 10, policy: MANUAL, events });
-  assert.equal(first.steps.length, 1);
+  assert.equal(first.steps.length, 2);
+  assert.equal(first.pending.stepIndex, 1);
   assert.equal(first.pending.key, choiceKey(0, 'A'));
   const choices = new Map([[choiceKey(0, 'A'), 6]]);
   const second = simulate({ memorySize: 10, policy: MANUAL, events, choices });
