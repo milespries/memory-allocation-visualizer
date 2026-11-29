@@ -20,7 +20,10 @@ const state = {
   whenFull: PRESETS[0].whenFull,
   text: PRESETS[0].text,
   policyId: 'first',
+  // customSource is the code in the box. appliedSource is the code My policy
+  // runs, set by the Use this code button.
   customSource: POLICY_EXAMPLES[0].source,
+  appliedSource: POLICY_EXAMPLES[0].source,
   step: 0,
   seed: 1,
   guess: false,
@@ -33,12 +36,14 @@ let choices = new Map();
 let question = null;
 let verdict = null;
 let score = { right: 0, asked: 0 };
+// My policy compiled from state.appliedSource. Compiling runs the code, so it
+// happens only when My policy is picked or Use this code is pressed.
+let custom = null;
 // Everything computed from the state; rebuilt by update().
 let run = null;
 
 function compute() {
   const { events, errors } = parseWorkload(state.text);
-  const custom = compilePolicy(state.customSource);
   const base = { memorySize: state.memorySize, reserved: state.reserved, whenFull: state.whenFull, events };
 
   let result;
@@ -55,7 +60,8 @@ function compute() {
     compare.push({ id: 'custom', label: 'My policy', result });
   }
 
-  return { events, errors, customError: custom.error, result, compare, colors: colorMap(events) };
+  const customError = state.policyId === 'custom' ? custom.error : null;
+  return { events, errors, customError, result, compare, colors: colorMap(events) };
 }
 
 function guessing() {
@@ -261,7 +267,10 @@ function setupControls() {
 
   $('policy').addEventListener('change', () => {
     state.policyId = $('policy').value;
-    if (state.policyId === 'custom') $('custom-panel').open = true;
+    if (state.policyId === 'custom') {
+      $('custom-panel').open = true;
+      custom = compilePolicy(state.appliedSource);
+    }
     update();
   });
   $('when-full').addEventListener('change', () => {
@@ -301,11 +310,16 @@ function setupControls() {
     }
     state.customSource = POLICY_EXAMPLES[Number(example.value)].source;
     $('custom-source').value = state.customSource;
-    update();
   });
   $('custom-source').addEventListener('input', () => {
     state.customSource = $('custom-source').value;
     syncExample();
+  });
+  $('use-code').addEventListener('click', () => {
+    state.appliedSource = state.customSource;
+    state.policyId = 'custom';
+    $('policy').value = 'custom';
+    custom = compilePolicy(state.appliedSource);
     update();
   });
 

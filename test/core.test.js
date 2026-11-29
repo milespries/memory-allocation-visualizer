@@ -70,6 +70,9 @@ test('a written policy can return a hole, an address, or null', () => {
   const bad = compilePolicy('function choose() { return 28; }');
   assert.throws(() => bad.policy.choose(holes, job, info), /does not fit/);
   assert.match(compilePolicy('function choose( {').error, /syntax/);
+  const thrown = compilePolicy('null.x; function choose() { return null; }').error;
+  assert.match(thrown, /^Your policy code has an error/);
+  assert.doesNotMatch(thrown, /syntax/);
   assert.match(compilePolicy('const x = 1;').error, /named choose/);
 });
 

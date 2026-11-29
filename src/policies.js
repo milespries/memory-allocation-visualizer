@@ -78,11 +78,17 @@ export const POLICIES = {
 //   null (no place: the job waits or the oldest job is removed)
 // Returns { policy } or { error } with a message for the page to show.
 export function compilePolicy(source) {
-  let fn;
+  let run;
   try {
-    fn = new Function(`"use strict";\n${source}\n;return typeof choose === "function" ? choose : null;`)();
+    run = new Function(`"use strict";\n${source}\n;return typeof choose === "function" ? choose : null;`);
   } catch (e) {
     return { error: `Your policy has a syntax error: ${e.message}` };
+  }
+  let fn;
+  try {
+    fn = run();
+  } catch (e) {
+    return { error: `Your policy code has an error: ${e.message}` };
   }
   if (!fn) return { error: 'Your policy needs a function named choose.' };
 

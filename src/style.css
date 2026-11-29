@@ -228,7 +228,7 @@ details[open] > summary { margin-bottom: 4px; }
 
 .add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
 .add-job input:not([type]) { width: 5.5em; }
-#random { margin-top: 8px; }
+#random, #use-code { margin-top: 8px; }
 .errors { color: var(--error); font-size: 0.875rem; margin: 6px 0; }
 .errors:empty { display: none; }
 .errors p { margin: 0 0 4px; }
