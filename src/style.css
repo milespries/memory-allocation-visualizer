@@ -92,7 +92,6 @@ button { padding: 6px 14px; min-height: 36px; cursor: pointer; }
 button:hover:not(:disabled) { border-color: var(--accent); }
 button:disabled { opacity: 0.4; cursor: default; }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; min-width: 84px; }
-button.quiet { background: none; border-color: transparent; color: var(--muted); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .setup { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
@@ -196,7 +195,7 @@ button.quiet { background: none; border-color: transparent; color: var(--muted);
 
 /* Memory over time */
 
-.history-section { margin: 40px 0 16px; }
+.history-section { margin: 24px 0 16px; }
 .history { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
 .history-row {
   display: grid;
@@ -213,7 +212,6 @@ button.quiet { background: none; border-color: transparent; color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 .history-row.current { background: var(--soft); color: var(--text); font-weight: 600; }
-.history-row.future { opacity: 0.4; }
 .history-row .event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row .mini { position: relative; height: 12px; background: var(--free); border: 1px solid var(--line); }
 .history-row .mini span { position: absolute; top: 0; bottom: 0; min-width: 1px; }

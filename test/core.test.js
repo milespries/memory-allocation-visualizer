@@ -146,6 +146,14 @@ test('odd events are explained instead of breaking the run', () => {
   assert.match(notes[5], /leaves the line/);
 });
 
+test('a finish note says the block joins a hole only when it does', () => {
+  const { events } = parseWorkload('A 3\nB 3\nC 3\nB done\nA done');
+  const result = simulate({ memorySize: 10, policy: POLICIES.first, events });
+  const [bDone, aDone] = result.steps.slice(4).map((s) => s.notes.join(' '));
+  assert.equal(bDone, 'B frees 3 to 5, and that block becomes a hole.');
+  assert.equal(aDone, 'A frees 0 to 2, and it joins the free memory next to it into one hole, 0 to 5.');
+});
+
 test('workload text: names, automatic names, comments and mistakes', () => {
   const { events, errors } = parseWorkload('# hello\nB 10\n12   # a comment\nC arrives 4\nB done\nwhat is this\nD 0');
   assert.deepEqual(

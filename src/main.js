@@ -104,7 +104,7 @@ function render() {
     renderExplanation($('explanation'), { step, pending, error, verdict, hint: stuck ? null : hint() });
   }
   renderStats($('stats'), step, state.whenFull);
-  renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo, hideFuture: guessing() });
+  renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
 
   $('workload-errors').replaceChildren(...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));

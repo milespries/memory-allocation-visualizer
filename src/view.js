@@ -172,11 +172,10 @@ function shortLabel(step) {
   return e.type === 'arrive' ? `${e.name} ${e.size}` : `${e.name} done`;
 }
 
-// One thin bar per step. Steps after the current one are faded, or left out
-// while guessing so they don't give the answer away.
-export function renderHistory(container, { steps, current, colors, onPick, hideFuture }) {
-  const shown = hideFuture ? steps.slice(0, current + 1) : steps;
-  const rows = shown.map((step) => {
+// One thin bar per step, up to the current one. Later steps are left out so
+// they don't give away what happens next.
+export function renderHistory(container, { steps, current, colors, onPick }) {
+  const rows = steps.slice(0, current + 1).map((step) => {
     const total = step.stats.total;
     const mini = el('span', { class: 'mini' },
       step.blocks.filter((b) => b.owner !== null).map((b) => el('span', {
@@ -189,7 +188,7 @@ export function renderHistory(container, { steps, current, colors, onPick, hideF
       })));
     return el('button', {
       type: 'button',
-      class: `history-row${step.index === current ? ' current' : step.index > current ? ' future' : ''}`,
+      class: `history-row${step.index === current ? ' current' : ''}`,
       'aria-current': step.index === current ? 'step' : null,
       'aria-label': `Step ${step.index}: ${step.title}. ${holes(step.stats.holeCount)}.`,
       onclick: () => onPick(step.index),
@@ -216,7 +215,8 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
       : { head: 'Jobs removed', value: (s) => s.removedSoFar, lowestBest: true },
     { head: 'Free', value: (s) => s.free },
     { head: 'Holes', value: (s) => s.holeCount },
-    { head: 'Largest hole', value: (s) => s.largestHole },
+    // With no holes there is no largest hole, and 0 would read as the worst result.
+    { head: 'Largest hole', value: (s) => (s.holeCount > 0 ? s.largestHole : '–') },
   ];
   const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
   const best = columns.map((c) => {

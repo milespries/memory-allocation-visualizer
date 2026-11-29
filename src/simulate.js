@@ -160,7 +160,11 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     }
     blocks = release(blocks, name);
     loadOrder = loadOrder.filter((n) => n !== name);
-    const notes = [`${name} frees ${block.start} to ${block.start + block.size - 1}, and free neighbors join into one hole.`];
+    const hole = blocks.find((b) => b.start <= block.start && block.start < b.start + b.size);
+    const freed = `${name} frees ${block.start} to ${block.start + block.size - 1}`;
+    const notes = [hole.size > block.size
+      ? `${freed}, and it joins the free memory next to it into one hole, ${hole.start} to ${hole.start + hole.size - 1}.`
+      : `${freed}, and that block becomes a hole.`];
 
     // Try the waiting jobs again, in arrival order.
     const placed = [];
