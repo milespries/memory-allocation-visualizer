@@ -7,7 +7,7 @@
   no internet connection and no install.
 
   Source: the os-memory-visualizer repository.
-  Built from commit cde3ee8 (2026-11-29) with tools/build.js.
+  Built from commit cee7001 (2026-11-29) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en">
@@ -46,7 +46,7 @@
     --soft: #242a33;
     --accent: #6ea2ff;
     --accent-text: #0d1117;
-    --os: #5c636c;
+    --os: #6b7280;
     --free: #212428;
     --free-stripe: #2c3035;
     --check: #f0a63a;
@@ -530,9 +530,9 @@ td.best { color: var(--chosen); }
     const rest = "and takes the first hole that fits.";
     if (!hole) return `Next fit starts where the last job ended ${rest}`;
     if (lastEnd === null) return `No job has been placed yet, so next fit starts with the hole at ${hole.start} ${rest}`;
-    if (wrapped) return `The last job ended at ${lastEnd}, with no hole after it, so next fit wraps around to the hole at ${hole.start} ${rest}`;
-    if (hole.start < lastEnd) return `The last job ended at ${lastEnd}, inside the hole at ${hole.start}, so next fit starts with that hole ${rest}`;
-    return `The last job ended at ${lastEnd}, so next fit starts with the hole at ${hole.start} ${rest}`;
+    if (wrapped) return `The last job ended at ${lastEnd - 1}, with no hole after it, so next fit wraps around to the hole at ${hole.start} ${rest}`;
+    if (hole.start < lastEnd) return `The last job ended at ${lastEnd - 1}, inside the hole at ${hole.start}, so next fit starts with that hole ${rest}`;
+    return `The last job ended at ${lastEnd - 1}, so next fit starts with the hole at ${hole.start} ${rest}`;
   }
   var POLICIES = {
     first: { label: "First fit", choose: firstFit },
@@ -588,7 +588,7 @@ ${source}
       name: "First fit (a starting point)",
       source: `// holes: the free blocks, lowest address first. Each has start, size and end.
 // job: the job to place, with name and size.
-// info: memorySize, lastEnd (where the last job placed ended) and jobs.
+// info: memorySize, lastEnd (the address just after the last job placed) and jobs.
 // Return a hole, an address, or null to not place the job.
 function choose(holes, job, info) {
   for (const hole of holes) {
@@ -706,14 +706,14 @@ function choose(holes, job, info) {
       let removedNow = 0;
       let { at, trace } = decide(job, k, { title, notes });
       if (at === null && whenFull === "remove-oldest") {
-        const { free } = summarize(blocks);
+        const { free, largestHole } = summarize(blocks);
         while (at === null && loadOrder.length > 0) {
           const oldest = loadOrder.shift();
           const size = findJob(blocks, oldest).size;
           blocks = release(blocks, oldest);
           removedNow++;
           removedTotal++;
-          notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.` : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.` : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
+          notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.` : largestHole >= job.size ? `Your policy placed nothing, so the oldest job, ${oldest} (${size}), is removed.` : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.` : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
           ({ at, trace } = decide(job, k, { title, notes }));
         }
       }
@@ -1222,7 +1222,7 @@ G 40`
     const pending = atLast ? result.pending : null;
     const error = atLast ? result.error : null;
     const stuck = Boolean(pending || error);
-    $("step-label").textContent = `Step ${state.step} of ${steps.length - 1}`;
+    $("step-label").textContent = steps.length === 1 && !stuck ? "No jobs" : `Step ${state.step} of ${steps.length - 1}`;
     $("to-start").disabled = state.step === 0;
     $("back").disabled = state.step === 0;
     $("next").disabled = atLast || Boolean(question);
