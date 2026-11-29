@@ -109,6 +109,9 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .step-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
 .step-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .step-label { margin: 0; font-weight: 600; }
+#score { margin: 0; }
+.guess { flex-direction: row; align-items: center; gap: 6px; color: var(--text); }
+.guess input { min-height: 0; margin: 0; }
 
 /* The memory bar */
 
@@ -199,6 +202,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .explanation li.small-hole { color: var(--muted); }
 .explanation li.chosen { color: var(--chosen); font-weight: 600; }
 .explanation .prompt { color: var(--chosen); font-weight: 600; }
+.explanation .right { color: var(--chosen); font-weight: 600; }
+.explanation .wrong { color: var(--error); font-weight: 600; }
 .explanation .error { color: var(--error); font-weight: 600; }
 
 .stats { display: grid; grid-template-columns: auto auto; gap: 2px 12px; margin: 0; align-content: start; }
@@ -268,6 +273,6 @@ td.best { color: var(--chosen); }
 
 @media print {
   body { background: #ffffff; }
-  .step-buttons, .add-job, #random, #custom-example { display: none; }
+  .step-buttons, .guess, .add-job, #random, #custom-example { display: none; }
   .panel { break-inside: avoid; }
 }

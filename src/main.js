@@ -3,10 +3,12 @@
 // change, which keeps this file simple: there is one state object, and
 // every change ends with update().
 
+import { holesOf } from './memory.js';
 import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
 import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
-import { colorMap, renderMemory, renderLegend, renderExplanation, renderStats, renderHistory, renderCompare } from './view.js';
+import { quizFor } from './quiz.js';
+import { colorMap, renderMemory, renderLegend, renderExplanation, renderQuestion, renderStats, renderHistory, renderCompare } from './view.js';
 
 const MAX_MEMORY = 100000;
 const $ = (id) => document.getElementById(id);
@@ -21,9 +23,16 @@ const state = {
   customSource: POLICY_EXAMPLES[0].source,
   step: 0,
   seed: 1,
+  guess: false,
 };
 // Hole picks made in "You choose" mode, by choiceKey().
 let choices = new Map();
+// Guess first: the question waiting for a click ({ job, answer }) about the
+// next step, how the last guess went, and the score since the mode was
+// turned on.
+let question = null;
+let verdict = null;
+let score = { right: 0, asked: 0 };
 // Everything computed from the state; rebuilt by update().
 let run = null;
 
@@ -55,9 +64,15 @@ function policyLabel() {
   return POLICIES[state.policyId].label;
 }
 
+function guessing() {
+  return state.guess && state.policyId in POLICIES;
+}
+
 function update() {
   run = compute();
   state.step = Math.max(0, Math.min(state.step, run.result.steps.length - 1));
+  question = null;
+  verdict = null;
   render();
 }
 
@@ -70,22 +85,31 @@ function render() {
   const error = atLast ? result.error : null;
   const stuck = Boolean(pending || error);
 
-  $('step-label').textContent = `Step ${state.step} of ${steps.length - 1}${pending ? ': where should the next job go?' : ''}`;
+  const ask = pending ? ': where should the next job go?' : question ? ': where will the next job go?' : '';
+  $('step-label').textContent = `Step ${state.step} of ${steps.length - 1}${ask}`;
   $('to-start').disabled = state.step === 0;
   $('back').disabled = state.step === 0;
-  $('next').disabled = atLast;
+  $('next').disabled = atLast || Boolean(question);
   $('to-end').disabled = atLast;
+  $('guess').disabled = !(state.policyId in POLICIES);
+  $('score').hidden = !guessing() || score.asked === 0;
+  $('score').textContent = `${score.right} of ${score.asked} right`;
 
+  const choosing = Boolean(pending || question);
   renderMemory($('memory'), {
     blocks: pending ? pending.blocks : step.blocks,
     colors,
-    checks: pending ? [] : step.trace ? step.trace.checks : [],
-    placed: pending ? [] : step.placed,
-    pickable: pending ? pending.holes : null,
-    onJob: stuck ? null : finishJob,
-    onHole: pickHole,
+    checks: choosing ? [] : step.trace ? step.trace.checks : [],
+    placed: choosing ? [] : step.placed,
+    pickable: pending ? pending.holes : question ? holesOf(step.blocks) : null,
+    onJob: stuck || question ? null : finishJob,
+    onHole: question ? guessHole : pickHole,
   });
-  renderExplanation($('explanation'), { step, pending, error, policyLabel: policyLabel() });
+  if (question) {
+    renderQuestion($('explanation'), { job: question.job, policyLabel: policyLabel(), whenFull: state.whenFull, onNoHole: () => guessHole(null) });
+  } else {
+    renderExplanation($('explanation'), { step, pending, error, policyLabel: policyLabel(), verdict });
+  }
   renderStats($('stats'), step, state.whenFull);
   renderHistory($('history'), { steps, current: state.step, colors, onPick: goTo });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
@@ -93,11 +117,43 @@ function render() {
   $('workload-errors').replaceChildren(...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
   $('custom-error').textContent = run.customError || '';
   $('custom-panel').classList.toggle('inactive', state.policyId !== 'custom');
-  for (const node of $('add-job').elements) node.disabled = stuck;
+  for (const node of $('add-job').elements) node.disabled = stuck || Boolean(question);
 }
 
 function goTo(index) {
+  question = null;
+  verdict = null;
   state.step = Math.max(0, Math.min(index, run.result.steps.length - 1));
+  render();
+}
+
+// With Guess first on, Next stops before a job is placed and asks where it
+// will go. The step itself is shown once the guess is made.
+function next() {
+  if (question) return;
+  const steps = run.result.steps;
+  const quiz = guessing() && state.step + 1 < steps.length ? quizFor(steps[state.step], steps[state.step + 1]) : null;
+  if (!quiz) {
+    goTo(state.step + 1);
+    return;
+  }
+  question = quiz;
+  verdict = null;
+  render();
+  $('explanation').querySelector('button').focus();
+}
+
+// start is the hole clicked, or null for "No hole fits".
+function guessHole(start) {
+  const { job, answer } = question;
+  const right = start === answer;
+  score = { right: score.right + (right ? 1 : 0), asked: score.asked + 1 };
+  const text = right ? 'Right.'
+    : answer === null ? `Wrong. No hole fits ${job.name}.`
+    : `Wrong. ${policyLabel()} puts ${job.name} in the hole at ${answer}.`;
+  verdict = { right, text };
+  question = null;
+  state.step += 1;
   render();
 }
 
@@ -256,17 +312,28 @@ function setupControls() {
 
   $('to-start').addEventListener('click', () => goTo(0));
   $('back').addEventListener('click', () => goTo(state.step - 1));
-  $('next').addEventListener('click', () => goTo(state.step + 1));
+  $('next').addEventListener('click', next);
   $('to-end').addEventListener('click', () => goTo(Infinity));
 
   document.addEventListener('keydown', (event) => {
     if (event.target.closest?.('input, textarea, select')) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
-    const moves = { ArrowRight: state.step + 1, ArrowLeft: state.step - 1, Home: 0, End: Infinity };
-    if (event.key in moves) {
+    const moves = { ArrowLeft: state.step - 1, Home: 0, End: Infinity };
+    if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      next();
+    } else if (event.key in moves) {
       event.preventDefault();
       goTo(moves[event.key]);
     }
+  });
+
+  $('guess').addEventListener('change', () => {
+    state.guess = $('guess').checked;
+    question = null;
+    verdict = null;
+    score = { right: 0, asked: 0 };
+    render();
   });
 
   $('add-job').addEventListener('submit', addJob);
@@ -297,6 +364,7 @@ function syncInputs() {
   $('reserved').removeAttribute('aria-invalid');
   $('policy').value = state.policyId;
   $('when-full').value = state.whenFull;
+  $('guess').checked = state.guess;
   $('workload').value = state.text;
   $('custom-source').value = state.customSource;
   syncExample();

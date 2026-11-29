@@ -9,6 +9,7 @@ The whole program is one HTML file, `dist/memory-visualizer.html`. Download it a
 - **Step through a list of jobs**, forward and back. Each step shows the memory map, which holes the policy checked and in what order, where the job went, and why.
 - **Placement policies:** first fit, best fit, worst fit and next fit.
 - **Your own policy:** write a small JavaScript `choose(holes, job, info)` function in the page and run it like the built-in ones. Or pick **You choose** and click the hole yourself.
+- **Guess first:** before each job is placed, click the hole you think the policy will pick, and keep score.
 - **When no hole fits**, the job either waits in line or the oldest job in memory is removed until it fits.
 - **Memory over time:** every step as a thin strip, so you can see the holes build up.
 - **Compare policies:** run the same jobs with every policy and see how many jobs waited or were removed, how much is free, how many holes are left and the largest hole.
@@ -34,6 +35,7 @@ Edit the files in `src/`, build, then open `dist/memory-visualizer.html`. (`src/
 | `src/policies.js` | First, best, worst and next fit, and compiling a policy you write |
 | `src/workload.js` | Reading the job list text, built-in examples, random job lists |
 | `src/simulate.js` | Running the jobs one event at a time and keeping every step |
+| `src/quiz.js` | The right answer for each Guess first question |
 | `src/view.js` | Drawing the memory bar, explanation, numbers, history and comparison |
 | `src/main.js` | Connecting the page controls to the rest |
 | `tools/build.js` | Bundling the JavaScript with esbuild and putting it and the CSS into one HTML file |

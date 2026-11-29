@@ -69,11 +69,11 @@ export function renderMemory(container, { blocks, colors, checks = [], placed = 
 
     const label = kind === 'hole' ? `Free hole, ${range(b)}, size ${b.size}`
       : kind === 'os' ? `OS, ${range(b)}, size ${b.size}`
-      : `Job ${b.owner}, ${range(b)}, size ${b.size}. Click to finish it.`;
+      : `Job ${b.owner}, ${range(b)}, size ${b.size}${onJob ? '. Click to finish it.' : ''}`;
     const style = { left: pct(b.start, total), width: pct(b.size, total) };
     if (kind === 'job') style.background = colors.get(b.owner) || JOB_COLORS[0];
 
-    const clickable = kind === 'job' || canPick;
+    const clickable = (kind === 'job' && onJob) || canPick;
     const node = el(clickable ? 'button' : 'div', {
       class: classes.join(' '),
       style,
@@ -127,9 +127,11 @@ export function renderLegend(container) {
 }
 
 // The step's story: what happened, and for a placement, every hole the
-// policy looked at.
-export function renderExplanation(container, { step, pending, error, policyLabel }) {
-  const parts = [el('h3', { text: step.title })];
+// policy looked at. verdict is how a "Guess first" guess about this step went.
+export function renderExplanation(container, { step, pending, error, policyLabel, verdict }) {
+  const parts = [];
+  if (verdict) parts.push(el('p', { class: verdict.right ? 'right' : 'wrong', text: verdict.text }));
+  parts.push(el('h3', { text: step.title }));
   step.notes.forEach((n) => parts.push(el('p', { text: n })));
   if (step.trace && step.trace.checks.length > 0) {
     parts.push(el('p', { text: `${policyLabel} looks for a hole of ${step.trace.job.size} or more:` }));
@@ -145,6 +147,14 @@ export function renderExplanation(container, { step, pending, error, policyLabel
   }
   if (error) parts.push(el('p', { class: 'error', text: error.message }));
   container.replaceChildren(...parts);
+}
+
+export function renderQuestion(container, { job, policyLabel, whenFull, onNoHole }) {
+  const removals = whenFull === 'remove-oldest' ? ' If older jobs have to be removed first, choose No hole fits.' : '';
+  container.replaceChildren(
+    el('p', { class: 'prompt', text: `Where will ${policyLabel.toLowerCase()} put ${job.name} (needs ${job.size})? Click a hole, or choose No hole fits.${removals}` }),
+    el('button', { type: 'button', onclick: onNoHole, text: 'No hole fits' }),
+  );
 }
 
 export function renderStats(dl, step, whenFull) {

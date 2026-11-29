@@ -55,7 +55,9 @@
         <button type="button" id="next" class="primary" title="Next step (right arrow)">Next &rarr;</button>
         <button type="button" id="to-end" title="Go to the end (End)">End</button>
       </div>
+      <label class="guess" title="Works with first, best, worst and next fit"><input type="checkbox" id="guess"> Guess first</label>
       <p id="step-label" class="step-label" aria-live="polite"></p>
+      <p id="score" class="small" hidden></p>
     </div>
 
     <div id="memory" class="memory"></div>
@@ -112,6 +114,7 @@
     <p><strong>Holes and external fragmentation.</strong> When a job finishes, its block becomes a hole, and a hole next to another hole joins with it. Over time free memory can end up in many small holes. A job can then have to wait even when there is enough free memory in total, because no single hole is big enough. That is external fragmentation.</p>
     <p><strong>Policies.</strong> <em>First fit</em> takes the first hole from the lowest address that fits. <em>Best fit</em> takes the smallest hole that fits. <em>Worst fit</em> takes the largest hole. <em>Next fit</em> works like first fit but starts looking where the last job was put. In every case the job goes at the start of the hole, and a tie goes to the lower address.</p>
     <p><strong>When nothing fits.</strong> The job either waits in line, or the job that has been in memory longest is removed until the new job fits. Waiting jobs are tried again in arrival order each time a job finishes. A new job that fits goes in right away, even if others are waiting.</p>
+    <p><strong>Guess first.</strong> With a built-in policy, tick <em>Guess first</em> and each time a job arrives, Next stops and asks which hole the policy will put it in. Click a hole, or <em>No hole fits</em> if the job will have to wait or jobs will have to be removed first.</p>
     <p><strong>Your own policy.</strong> <code>choose(holes, job, info)</code> gets the holes in address order (each with <code>start</code>, <code>size</code>, <code>end</code>), the job (<code>name</code>, <code>size</code>) and <code>info</code> (<code>memorySize</code>, <code>lastEnd</code> where the last placed job ended, and <code>jobs</code> in memory). Return a hole to put the job at its start, an address to put it anywhere inside a hole, or <code>null</code> to not place it.</p>
   </section>
 </main>
