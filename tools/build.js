@@ -6,12 +6,11 @@
 // esbuild bundles the modules in src/ into one plain script. This file then
 // puts that script and src/style.css into src/index.html in place of the
 // <link> and <script> tags, and adds a comment at the top saying what the
-// file is and where it came from.
+// file is and where its source is.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import * as esbuild from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -28,21 +27,6 @@ const esbuildOptions = {
   write: false,
   logLevel: 'silent',
 };
-
-function gitDescription() {
-  try {
-    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-    // The last commit that changed what goes into the build, so building
-    // again from the same source gives the same file.
-    const inputs = ['--', 'src', 'tools', 'package.json', 'package-lock.json'];
-    const commit = git('log', '-1', '--format=%h', ...inputs);
-    const date = git('log', '-1', '--format=%cs', ...inputs);
-    const dirty = git('status', '--porcelain', ...inputs) !== '';
-    return `commit ${commit} (${date})${dirty ? ' plus uncommitted changes' : ''}`;
-  } catch {
-    return 'a copy of the source that is not in git';
-  }
-}
 
 // Puts the bundled script and the CSS into the page and adds the header.
 function assemble(js) {
@@ -71,8 +55,8 @@ function assemble(js) {
     '  no internet connection and no install.',
     '',
     ...(source ? [`  Source: ${source}`] : []),
-    `  Built from ${gitDescription()} with tools/build.js.`,
-    '  To change it, edit the files in src/ and rebuild instead of editing this file.',
+    '  To change it, edit the files in src/ and run npm run build instead of',
+    '  editing this file.',
     '-->',
   ].join('\n');
   return html.replace(/^<!doctype html>\n/i, () => `<!doctype html>\n${header}\n`);
