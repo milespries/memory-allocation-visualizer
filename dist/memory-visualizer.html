@@ -1,12 +1,12 @@
 <!doctype html>
 <!--
   Memory Allocation Visualizer: contiguous memory allocation with first fit,
-  best fit, worst fit, next fit and policies you write yourself.
+  best fit, worst fit and next fit, or pick each hole yourself.
 
   This one file is the whole program. Open it in any web browser; it needs
   no internet connection and no install.
 
-  Built from commit d9e056a (2026-11-30) with tools/build.js.
+  Built from commit 2c13753 (2026-11-30) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en">
@@ -74,8 +74,7 @@ h1 { font-size: 1.5rem; line-height: 1.25; margin: 32px 0 4px; }
 h2, summary { font-size: 1rem; font-weight: 600; }
 h2 { margin: 0 0 8px; }
 p { margin: 0 0 4px; }
-code, kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
-kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--accent); }
 
 .lede { color: var(--muted); margin-bottom: 24px; }
@@ -84,7 +83,6 @@ a { color: var(--accent); }
 /* Form controls */
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
-label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.875rem; }
 
 input, select, textarea, button {
   font: inherit;
@@ -113,6 +111,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
 .setup { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .setup .errors { flex-basis: 100%; grid-column: 1 / -1; margin: 0; }
+.about { max-width: 70ch; margin: -8px 0 20px; }
+.about:empty { display: none; }
 input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 
 /* The memory bar */
@@ -204,7 +204,7 @@ button.block.job:hover { filter: brightness(1.08); }
 .explanation .outcome { font-weight: 600; }
 .explanation .prompt { color: var(--accent); font-weight: 600; }
 .explanation .right { color: var(--chosen); font-weight: 600; }
-.explanation .wrong, .explanation .error { color: var(--error); font-weight: 600; }
+.explanation .wrong { color: var(--error); font-weight: 600; }
 .explanation button { margin-top: 4px; }
 
 .stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -244,9 +244,9 @@ summary { padding: 12px 0; cursor: pointer; }
 details[open] { padding-bottom: 20px; }
 details[open] > summary { margin-bottom: 4px; }
 
-.add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
+.add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0 0 16px; }
 .add-job input:not([type]) { width: 5.5em; }
-#random, #use-code { margin-top: 8px; }
+.add-job .hint { flex-basis: 100%; margin: 0; }
 .errors { color: var(--error); font-size: 0.875rem; margin: 6px 0; }
 .errors:empty { display: none; }
 .errors p { margin: 0 0 4px; }
@@ -258,11 +258,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 thead th { font-size: 0.8rem; color: var(--muted); font-weight: 600; vertical-align: bottom; white-space: normal; }
 tbody th { font-weight: inherit; }
 tr.current th, tr.current td { font-weight: 700; }
-td.message { text-align: left; white-space: normal; }
 td.best { color: var(--chosen); }
-
-.about { margin: 0; padding-left: 20px; max-width: 70ch; font-size: 0.95rem; }
-.about li { margin-bottom: 6px; }
 
 .footer { margin-top: 24px; font-size: 0.875rem; color: var(--muted); }
 
@@ -278,7 +274,7 @@ td.best { color: var(--chosen); }
 
 @media print {
   body { background: #ffffff; }
-  .step-buttons, .guess, details { display: none; }
+  .step-buttons, .guess, .add-job, details { display: none; }
 }
 </style>
 </head>
@@ -286,7 +282,7 @@ td.best { color: var(--chosen); }
 <main>
   <header>
     <h1>Memory Allocation Visualizer</h1>
-    <p class="lede">Contiguous memory allocation, step by step.</p>
+    <p class="lede">Each job needs one unbroken block of memory. Step through the jobs to see which hole each policy picks and how free memory breaks up into holes.</p>
   </header>
 
   <div class="setup" role="group" aria-label="Setup">
@@ -305,8 +301,7 @@ td.best { color: var(--chosen); }
         <option value="best">Best fit</option>
         <option value="worst">Worst fit</option>
         <option value="next">Next fit</option>
-        <option value="custom">My policy</option>
-        <option value="manual">You choose</option>
+        <option value="manual">You pick the hole</option>
       </select>
     </label>
     <label>If no hole fits
@@ -317,6 +312,7 @@ td.best { color: var(--chosen); }
     </label>
     <p id="setup-error" class="errors" role="alert"></p>
   </div>
+  <p id="about" class="about"></p>
 
   <section aria-label="Memory">
     <div id="memory" class="memory"></div>
@@ -335,6 +331,14 @@ td.best { color: var(--chosen); }
       </div>
     </div>
 
+    <form id="add-job" class="add-job">
+      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
+      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <button type="submit">Add job</button>
+      <button type="button" id="random">Random jobs</button>
+      <p class="hint">A new job arrives right after the step on screen. Click a job in memory to finish it.</p>
+    </form>
+
     <div id="explanation" class="explanation" aria-live="polite"></div>
     <dl id="stats" class="stats"></dl>
   </section>
@@ -344,45 +348,17 @@ td.best { color: var(--chosen); }
     <div id="history" class="history"></div>
   </section>
 
-  <details id="jobs-panel">
-    <summary>Edit jobs</summary>
-    <form id="add-job" class="add-job">
-      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
-      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
-      <button type="submit">Add job</button>
-    </form>
-    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>15</code> alone is a job that gets a name automatically, and <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
-    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
-    <div id="workload-errors" class="errors" role="alert"></div>
-    <button type="button" id="random">Random jobs</button>
-  </details>
-
   <details>
     <summary>Compare policies</summary>
     <p class="hint">The same jobs, run to the end with each policy.</p>
     <div class="table-wrap"><table id="compare"></table></div>
   </details>
 
-  <details id="custom-panel">
-    <summary>Write your own policy</summary>
-    <p class="hint">Edit the JavaScript function <code>choose</code> below, then press Use this code to run it as My policy. It runs only in this page.</p>
-    <label class="inline">Start from
-      <select id="custom-example"></select>
-    </label>
-    <textarea id="custom-source" rows="12" spellcheck="false" aria-label="My policy code"></textarea>
-    <button type="button" id="use-code">Use this code</button>
-    <div id="custom-error" class="errors" role="alert"></div>
-  </details>
-
-  <details>
-    <summary>How it works</summary>
-    <ul class="about">
-      <li>Each job needs one unbroken block. When it finishes, its block becomes a hole and joins any free neighbor.</li>
-      <li><strong>First fit</strong> takes the first hole that fits, <strong>best fit</strong> the smallest, <strong>worst fit</strong> the largest. <strong>Next fit</strong> is first fit starting where the last job ended. Ties go to the lower address.</li>
-      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits. Waiting jobs are tried in the order they arrived, and a new job that fits goes in right away even while others wait.</li>
-      <li>When free memory is split into holes so that a job can't fit even though enough is free in total, that is <strong>external fragmentation</strong>.</li>
-      <li>Keys: <kbd>&rarr;</kbd> next, <kbd>&larr;</kbd> back, <kbd>Home</kbd>, <kbd>End</kbd>.</li>
-    </ul>
+  <details id="jobs-panel">
+    <summary>Job list as text</summary>
+    <p class="hint">One line per event. <code>A 15</code> means A arrives and needs 15, <code>15</code> alone gets a name automatically, and <code>A done</code> means A finishes. You can paste a whole list here.</p>
+    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
+    <div id="workload-errors" class="errors" role="alert"></div>
   </details>
 
   <p id="source-link" class="footer" hidden></p>
@@ -438,9 +414,6 @@ td.best { color: var(--chosen); }
   }
   function holesOf(blocks) {
     return blocks.filter((b) => b.owner === null);
-  }
-  function jobsOf(blocks) {
-    return blocks.filter((b) => b.owner !== null && b.owner !== OS);
   }
   function findJob(blocks, name) {
     return blocks.find((b) => b.owner === name) || null;
@@ -539,94 +512,9 @@ td.best { color: var(--chosen); }
     worst: { label: "Worst fit", choose: bySize("Worst fit checks every hole and takes the largest.", (a, b) => a > b) },
     next: { label: "Next fit", choose: nextFit }
   };
-  function compilePolicy(source) {
-    let run2;
-    try {
-      run2 = new Function(`"use strict";
-${source}
-;return typeof choose === "function" ? choose : null;`);
-    } catch (e) {
-      return { error: `Your policy has a syntax error: ${e.message}` };
-    }
-    let fn;
-    try {
-      fn = run2();
-    } catch (e) {
-      return { error: `Your policy code has an error: ${e.message}` };
-    }
-    if (!fn) return { error: "Your policy needs a function named choose." };
-    const choose = (holes2, job, info) => {
-      const checks = holes2.map((h) => ({ start: h.start, size: h.size, note: noteFor(h, job) }));
-      let result;
-      try {
-        result = fn(
-          holes2.map((h) => ({ start: h.start, size: h.size, end: h.start + h.size })),
-          { name: job.name, size: job.size },
-          { memorySize: info.memorySize, lastEnd: info.lastEnd, jobs: info.jobs.map((j) => __spreadValues({}, j)) }
-        );
-      } catch (e) {
-        throw new Error(`Your policy stopped with an error: ${e.message}`);
-      }
-      if (result === null || result === void 0) {
-        return { at: null, checks, reason: "Your policy placed nothing." };
-      }
-      const at = typeof result === "number" ? result : result && typeof result.start === "number" ? result.start : NaN;
-      if (!Number.isInteger(at)) {
-        throw new Error("Your policy must return a hole from the list, an address, or null.");
-      }
-      const hole = holes2.find((h) => h.start <= at && at + job.size <= h.start + h.size);
-      if (!hole) {
-        throw new Error(`Your policy picked address ${at}, but job ${job.name} (${job.size}) does not fit there.`);
-      }
-      return { at, checks, reason: `Your policy put it at ${at}.` };
-    };
-    return { policy: { label: "My policy", choose } };
-  }
-  var POLICY_EXAMPLES = [
-    {
-      name: "First fit (a starting point)",
-      source: `// holes: the free blocks, lowest address first. Each has start, size and end.
-// job: the job to place, with name and size.
-// info: memorySize, lastEnd (the address just after the last job placed) and jobs.
-// Return a hole, an address, or null to not place the job.
-function choose(holes, job, info) {
-  for (const hole of holes) {
-    if (hole.size >= job.size) return hole;
-  }
-  return null;
-}`
-    },
-    {
-      name: "Best fit, but avoid tiny leftovers",
-      source: `// Like best fit, but skip holes that would leave a sliver smaller
-// than 3, since a sliver that small is unlikely to be used again.
-function choose(holes, job, info) {
-  const ok = holes.filter((h) => h.size === job.size || h.size - job.size >= 3);
-  const pool = ok.length > 0 ? ok : holes.filter((h) => h.size >= job.size);
-  let best = null;
-  for (const hole of pool) {
-    if (hole.size >= job.size && (best === null || hole.size < best.size)) best = hole;
-  }
-  return best;
-}`
-    },
-    {
-      name: "Small jobs low, big jobs high",
-      source: `// Small jobs go at the bottom of the lowest hole that fits. Big jobs go
-// at the top of the highest hole that fits. Keeping the two apart can
-// leave bigger holes in the middle.
-function choose(holes, job, info) {
-  const fitting = holes.filter((h) => h.size >= job.size);
-  if (fitting.length === 0) return null;
-  if (job.size <= info.memorySize / 10) return fitting[0];
-  const top = fitting[fitting.length - 1];
-  return top.end - job.size;
-}`
-    }
-  ];
 
   // src/simulate.js
-  var MANUAL = { label: "You choose", manual: true };
+  var MANUAL = { label: "You pick the hole", manual: true };
   function choiceKey(eventIndex, jobName) {
     return `${eventIndex}:${jobName}`;
   }
@@ -675,12 +563,7 @@ function choose(holes, job, info) {
         }
         return { at: at2, trace: { job, checks: [], reason: `You put it at ${at2}.` } };
       }
-      const info = {
-        memorySize,
-        lastEnd,
-        jobs: jobsOf(blocks).map((b) => ({ name: b.owner, start: b.start, size: b.size }))
-      };
-      const result = policy.choose(holes2, job, info);
+      const result = policy.choose(holes2, job, { lastEnd });
       const at = result.at;
       const checks = result.checks.map((c) => __spreadProps(__spreadValues({}, c), { chosen: at !== null && c.start <= at && at < c.start + c.size }));
       return { at, trace: { job, checks, reason: result.reason } };
@@ -705,22 +588,22 @@ function choose(holes, job, info) {
       let removedNow = 0;
       let { at, trace } = decide(job, k, { title, notes });
       if (at === null && whenFull === "remove-oldest") {
-        const { free, largestHole } = summarize(blocks);
+        const { free } = summarize(blocks);
         while (at === null && loadOrder.length > 0) {
           const oldest = loadOrder.shift();
           const size = findJob(blocks, oldest).size;
           blocks = release(blocks, oldest);
           removedNow++;
           removedTotal++;
-          notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.` : largestHole >= job.size ? `Your policy placed nothing, so the oldest job, ${oldest} (${size}), is removed.` : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.` : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
+          notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.` : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.` : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
           ({ at, trace } = decide(job, k, { title, notes }));
         }
       }
       if (at === null) {
         waiting.push(job);
         everWaited.add(job.name);
-        const { free, largestHole } = summarize(blocks);
-        const outcome2 = largestHole >= job.size ? `${job.name} has to wait: your policy placed nothing.` : free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.` : `${job.name} has to wait: only ${free} is free.`;
+        const { free } = summarize(blocks);
+        const outcome2 = free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.` : `${job.name} has to wait: only ${free} is free.`;
         snapshot(event, title, notes, trace, { removedNow, outcome: [outcome2] });
         return;
       }
@@ -762,23 +645,19 @@ function choose(holes, job, info) {
       snapshot(event, title, notes, trace, { placed, outcome });
     };
     let pending = null;
-    let error = null;
     for (let k = 0; k < events.length; k++) {
       try {
         if (events[k].type === "arrive") arrive(events[k], k);
         else finish(events[k], k);
       } catch (e) {
-        if (e instanceof Pending) {
-          const _a = e.info, { step } = _a, info = __objRest(_a, ["step"]);
-          pending = __spreadProps(__spreadValues({}, info), { stepIndex: steps.length });
-          steps.push(step);
-        } else {
-          error = { eventIndex: k, message: e.message };
-        }
+        if (!(e instanceof Pending)) throw e;
+        const _a = e.info, { step } = _a, info = __objRest(_a, ["step"]);
+        pending = __spreadProps(__spreadValues({}, info), { stepIndex: steps.length });
+        steps.push(step);
         break;
       }
     }
-    return { steps, pending, error };
+    return { steps, pending };
   }
   function startNote(size, reserved) {
     return reserved > 0 ? `Memory has ${size} in all. The OS keeps ${reserved === 1 ? "address 0" : `addresses 0 to ${reserved - 1}`}, and the rest is one free hole.` : `Memory has ${size} in all, and all of it is one free hole.`;
@@ -843,9 +722,8 @@ function choose(holes, job, info) {
       memorySize: 100,
       reserved: 10,
       whenFull: "wait",
-      text: `# E can go in a hole of 20 or a hole of 10. Where it goes
-# decides whether F (20) fits next. Try first fit, then best fit.
-A 20
+      about: "E can go in a hole of 20 or a hole of 10. Where it goes decides whether F (20) fits next. Try first fit, then best fit.",
+      text: `A 20
 B 30
 C 10
 D 30
@@ -860,9 +738,8 @@ F 20`
       memorySize: 100,
       reserved: 10,
       whenFull: "wait",
-      text: `# When G (30) arrives, 45 is free, but in three holes of 15.
-# G waits until C finishes and its neighbors join into one hole.
-A 15
+      about: "When G (30) arrives, 45 is free, but in three holes of 15, so G must wait. That is external fragmentation. G loads once C finishes and the holes on each side of C join.",
+      text: `A 15
 B 15
 C 15
 D 15
@@ -880,9 +757,8 @@ C done`
       memorySize: 100,
       reserved: 10,
       whenFull: "remove-oldest",
-      text: `# Jobs never finish here. When one doesn't fit, the job that has
-# been in memory longest is removed, more than one if needed.
-A 30
+      about: "Jobs never finish here. When one doesn't fit, the job in memory longest is removed, more than one if needed.",
+      text: `A 30
 B 20
 C 25
 D 15
@@ -896,6 +772,7 @@ G 40`
       memorySize: 100,
       reserved: 10,
       whenFull: "wait",
+      about: "Add jobs with Add job, or press Random jobs, then step through them.",
       text: ""
     }
   ];
@@ -1053,7 +930,7 @@ G 40`
       }))
     );
   }
-  function renderExplanation(container, { step, pending, error, verdict: verdict2, hint: hint2 }) {
+  function renderExplanation(container, { step, pending, verdict: verdict2, hint: hint2 }) {
     const parts = [];
     if (verdict2) parts.push(el("p", { class: verdict2.right ? "right" : "wrong", text: verdict2.text }));
     parts.push(el("h3", { text: step.title }));
@@ -1070,7 +947,6 @@ G 40`
       const who = step.waiting.some((j) => j.name === name) ? `${name} was waiting and needs ${size}.` : `${name} needs ${size}.`;
       parts.push(el("p", { class: "prompt", text: `${who} Click an outlined hole to put it there.` }));
     }
-    if (error) parts.push(el("p", { class: "error", text: error.message }));
     if (hint2) parts.push(el("p", { class: "prompt", text: hint2 }));
     setChildren(container, ...parts);
   }
@@ -1138,17 +1014,13 @@ G 40`
       // With no holes there is no largest hole, and 0 would read as the worst result.
       { head: "Largest hole", value: (s) => s.holeCount > 0 ? s.largestHole : "\u2013" }
     ];
-    const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
+    const finals = new Map(rows.map((r) => [r.id, lastOf(r.result.steps).stats]));
     const best = finals.size < 2 ? null : Math.min(...[...finals.values()].map(columns[0].value));
     const head = el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Policy" }), columns.map((c) => el("th", { scope: "col", text: c.head }))));
     const body = el("tbody", {}, rows.map((r) => {
       const label = el("th", { scope: "row", text: r.label });
-      const rowClass = r.id === currentId ? "current" : null;
-      if (r.result.error) {
-        return el("tr", { class: rowClass }, label, el("td", { class: "message", colspan: String(columns.length), text: r.result.error.message }));
-      }
       const stats = finals.get(r.id);
-      return el("tr", { class: rowClass }, label, columns.map((c, i) => {
+      return el("tr", { class: r.id === currentId ? "current" : null }, label, columns.map((c, i) => {
         const v = c.value(stats);
         return el("td", { class: i === 0 && v === best ? "best" : null, text: String(v) });
       }));
@@ -1171,11 +1043,9 @@ G 40`
     reserved: PRESETS[0].reserved,
     whenFull: PRESETS[0].whenFull,
     text: PRESETS[0].text,
+    // The sentence under the example picker, or null once the jobs are edited.
+    about: PRESETS[0].about,
     policyId: "first",
-    // customSource is the code in the box. appliedSource is the code My policy
-    // runs, set by the Use this code button.
-    customSource: POLICY_EXAMPLES[0].source,
-    appliedSource: POLICY_EXAMPLES[0].source,
     step: 0,
     seed: 1,
     guess: false
@@ -1184,24 +1054,14 @@ G 40`
   var question = null;
   var verdict = null;
   var score = { right: 0, asked: 0 };
-  var custom = null;
   var run = null;
   function compute() {
     const { events, errors } = parseWorkload(state.text);
     const base = { memorySize: state.memorySize, reserved: state.reserved, whenFull: state.whenFull, events };
-    let result;
-    if (state.policyId === "custom" && custom.error) {
-      result = __spreadProps(__spreadValues({}, simulate(__spreadProps(__spreadValues({}, base), { events: [], policy: POLICIES.first }))), { error: { eventIndex: 0, message: custom.error } });
-    } else {
-      const policy = state.policyId === "custom" ? custom.policy : state.policyId === "manual" ? MANUAL : POLICIES[state.policyId];
-      result = simulate(__spreadProps(__spreadValues({}, base), { policy, choices }));
-    }
-    const compare = Object.entries(POLICIES).map(([id, policy]) => ({ id, label: policy.label, result: simulate(__spreadProps(__spreadValues({}, base), { policy })) }));
-    if (state.policyId === "custom") {
-      compare.push({ id: "custom", label: "My policy", result });
-    }
-    const customError = state.policyId === "custom" ? custom.error : null;
-    return { events, errors, customError, result, compare, colors: colorMap(events) };
+    const policy = state.policyId === "manual" ? MANUAL : POLICIES[state.policyId];
+    const result = simulate(__spreadProps(__spreadValues({}, base), { policy, choices }));
+    const compare = Object.entries(POLICIES).map(([id, p]) => ({ id, label: p.label, result: simulate(__spreadProps(__spreadValues({}, base), { policy: p })) }));
+    return { events, errors, result, compare, colors: colorMap(events) };
   }
   function guessing() {
     return state.guess && state.policyId in POLICIES;
@@ -1219,9 +1079,7 @@ G 40`
     const step = steps[state.step];
     const atLast = state.step === steps.length - 1;
     const pending = atLast ? result.pending : null;
-    const error = atLast ? result.error : null;
-    const stuck = Boolean(pending || error);
-    $("step-label").textContent = steps.length === 1 && !stuck ? "No jobs" : `Step ${state.step} of ${steps.length - 1}`;
+    $("step-label").textContent = steps.length === 1 && !pending ? "No jobs" : result.pending ? `Step ${state.step}` : `Step ${state.step} of ${steps.length - 1}`;
     $("to-start").disabled = state.step === 0;
     $("back").disabled = state.step === 0;
     $("next").disabled = atLast || Boolean(question);
@@ -1236,24 +1094,24 @@ G 40`
       checks: choosing ? [] : step.trace ? step.trace.checks : [],
       placed: choosing ? [] : step.placed,
       pickable: pending ? pending.holes : question ? holesOf(step.blocks) : null,
-      onJob: stuck || question ? null : finishJob,
+      onJob: pending || question ? null : finishJob,
       onHole: question ? guessHole : pickHole
     });
     if (question) {
       renderQuestion($("explanation"), { job: question.job, policyLabel: POLICIES[state.policyId].label, whenFull: state.whenFull, onNoHole: () => guessHole(null) });
     } else {
-      renderExplanation($("explanation"), { step, pending, error, verdict, hint: stuck ? null : hint() });
+      renderExplanation($("explanation"), { step, pending, verdict, hint: pending ? null : hint() });
     }
     renderStats($("stats"), step, state.whenFull);
     renderHistory($("history"), { steps, current: state.step, colors, onPick: pickStep });
     renderCompare($("compare"), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
+    $("about").textContent = state.about || "";
     setChildren($("workload-errors"), ...run.errors.map((e) => Object.assign(document.createElement("p"), { textContent: e.message })));
-    $("custom-error").textContent = run.customError || "";
-    for (const node of $("add-job").elements) node.disabled = stuck || Boolean(question);
+    for (const node of $("add-job").elements) node.disabled = Boolean(pending || question);
   }
   function hint() {
     if (state.step > 0) return null;
-    return run.events.length > 0 ? "Press Next to bring in the first job." : "No jobs yet. Add some under Edit jobs.";
+    return run.events.length > 0 ? "Press Next to bring in the first job." : "No jobs yet. Add a job above, or press Random jobs.";
   }
   function goTo(index) {
     question = null;
@@ -1365,30 +1223,23 @@ G 40`
   function setupControls() {
     const preset = $("preset");
     for (const p of PRESETS) preset.append(new Option(p.name, p.id));
-    const edited = new Option("(edited)", "changed");
+    const edited = new Option("(your own jobs)", "changed");
     edited.disabled = true;
     preset.append(edited);
-    const example = $("custom-example");
-    example.append(new Option("(your own code)", ""));
-    POLICY_EXAMPLES.forEach((e, i) => example.append(new Option(e.name, String(i))));
     syncInputs();
     preset.addEventListener("change", () => {
       const p = PRESETS.find((x) => x.id === preset.value);
       if (!p) return;
-      Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, step: 0 });
+      Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, about: p.about, step: 0 });
       choices = /* @__PURE__ */ new Map();
       syncInputs();
-      if (p.text === "") $("jobs-panel").open = true;
       update();
+      if (p.text === "") $("add-size").focus();
     });
     $("memory-size").addEventListener("input", setSizes);
     $("reserved").addEventListener("input", setSizes);
     $("policy").addEventListener("change", () => {
       state.policyId = $("policy").value;
-      if (state.policyId === "custom") {
-        $("custom-panel").open = true;
-        custom = compilePolicy(state.appliedSource);
-      }
       update();
     });
     $("when-full").addEventListener("change", () => {
@@ -1406,8 +1257,7 @@ G 40`
     $("random").addEventListener("click", () => {
       state.seed += 1;
       const size = state.memorySize - state.reserved;
-      state.text = `# Random jobs (seed ${state.seed})
-` + randomWorkload({
+      state.text = randomWorkload({
         seed: state.seed,
         count: 24,
         minSize: Math.max(1, Math.round(size * 0.03)),
@@ -1416,28 +1266,8 @@ G 40`
       $("workload").value = state.text;
       state.step = 0;
       markChanged();
+      state.about = "Random jobs. Step through them, or look at Compare policies below to see how each policy does with them.";
       choices = /* @__PURE__ */ new Map();
-      update();
-    });
-    example.addEventListener("change", () => {
-      if (example.value === "") return;
-      const isExample = POLICY_EXAMPLES.some((e) => e.source === state.customSource);
-      if (!isExample && !window.confirm("Replace your policy code with this example?")) {
-        example.value = "";
-        return;
-      }
-      state.customSource = POLICY_EXAMPLES[Number(example.value)].source;
-      $("custom-source").value = state.customSource;
-    });
-    $("custom-source").addEventListener("input", () => {
-      state.customSource = $("custom-source").value;
-      syncExample();
-    });
-    $("use-code").addEventListener("click", () => {
-      state.appliedSource = state.customSource;
-      state.policyId = "custom";
-      $("policy").value = "custom";
-      custom = compilePolicy(state.appliedSource);
       update();
     });
     $("to-start").addEventListener("click", () => goTo(0));
@@ -1473,11 +1303,8 @@ G 40`
   }
   function markChanged() {
     state.presetId = "changed";
+    state.about = null;
     $("preset").value = "changed";
-  }
-  function syncExample() {
-    const i = POLICY_EXAMPLES.findIndex((e) => e.source === state.customSource);
-    $("custom-example").value = i >= 0 ? String(i) : "";
   }
   function syncInputs() {
     $("preset").value = state.presetId;
@@ -1490,8 +1317,6 @@ G 40`
     $("when-full").value = state.whenFull;
     $("guess").checked = state.guess;
     $("workload").value = state.text;
-    $("custom-source").value = state.customSource;
-    syncExample();
   }
   function showSourceLink() {
     const url = document.documentElement.getAttribute("data-source");
