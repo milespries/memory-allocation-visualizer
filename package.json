@@ -1,7 +1,8 @@
 {
-  "name": "os-memory-visualizer",
+  "name": "memory-allocation-visualizer",
   "version": "0.1.0",
-  "description": "A browser visualizer for contiguous memory allocation: first fit, best fit, worst fit, next fit and your own policy.",
+  "description": "A browser visualizer for contiguous memory allocation: first fit, best fit, worst fit and next fit, step by step.",
+  "homepage": "https://github.com/milespries/memory-allocation-visualizer",
   "type": "module",
   "private": true,
   "engines": {
