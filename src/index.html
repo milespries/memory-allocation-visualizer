@@ -11,7 +11,7 @@
 <main>
   <header>
     <h1>Memory Allocation Visualizer</h1>
-    <p class="lede">Contiguous memory allocation, step by step.</p>
+    <p class="lede">Each job needs one unbroken block of memory. Step through the jobs to see which hole each policy picks and how free memory breaks up into holes.</p>
   </header>
 
   <div class="setup" role="group" aria-label="Setup">
@@ -30,8 +30,7 @@
         <option value="best">Best fit</option>
         <option value="worst">Worst fit</option>
         <option value="next">Next fit</option>
-        <option value="custom">My policy</option>
-        <option value="manual">You choose</option>
+        <option value="manual">You pick the hole</option>
       </select>
     </label>
     <label>If no hole fits
@@ -42,6 +41,7 @@
     </label>
     <p id="setup-error" class="errors" role="alert"></p>
   </div>
+  <p id="about" class="about"></p>
 
   <section aria-label="Memory">
     <div id="memory" class="memory"></div>
@@ -60,6 +60,14 @@
       </div>
     </div>
 
+    <form id="add-job" class="add-job">
+      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
+      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
+      <button type="submit">Add job</button>
+      <button type="button" id="random">Random jobs</button>
+      <p class="hint">A new job arrives right after the step on screen. Click a job in memory to finish it.</p>
+    </form>
+
     <div id="explanation" class="explanation" aria-live="polite"></div>
     <dl id="stats" class="stats"></dl>
   </section>
@@ -69,45 +77,17 @@
     <div id="history" class="history"></div>
   </section>
 
-  <details id="jobs-panel">
-    <summary>Edit jobs</summary>
-    <form id="add-job" class="add-job">
-      <label>Name <input id="add-name" size="4" maxlength="12" autocomplete="off" placeholder="auto"></label>
-      <label>Size <input id="add-size" type="number" min="1" step="1" inputmode="numeric" required></label>
-      <button type="submit">Add job</button>
-    </form>
-    <p class="hint">A new job arrives right after the step on screen. In the list, <code>A 15</code> means A arrives and needs 15, <code>15</code> alone is a job that gets a name automatically, and <code>A done</code> means A finishes. Click a job in memory to finish it.</p>
-    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
-    <div id="workload-errors" class="errors" role="alert"></div>
-    <button type="button" id="random">Random jobs</button>
-  </details>
-
   <details>
     <summary>Compare policies</summary>
     <p class="hint">The same jobs, run to the end with each policy.</p>
     <div class="table-wrap"><table id="compare"></table></div>
   </details>
 
-  <details id="custom-panel">
-    <summary>Write your own policy</summary>
-    <p class="hint">Edit the JavaScript function <code>choose</code> below, then press Use this code to run it as My policy. It runs only in this page.</p>
-    <label class="inline">Start from
-      <select id="custom-example"></select>
-    </label>
-    <textarea id="custom-source" rows="12" spellcheck="false" aria-label="My policy code"></textarea>
-    <button type="button" id="use-code">Use this code</button>
-    <div id="custom-error" class="errors" role="alert"></div>
-  </details>
-
-  <details>
-    <summary>How it works</summary>
-    <ul class="about">
-      <li>Each job needs one unbroken block. When it finishes, its block becomes a hole and joins any free neighbor.</li>
-      <li><strong>First fit</strong> takes the first hole that fits, <strong>best fit</strong> the smallest, <strong>worst fit</strong> the largest. <strong>Next fit</strong> is first fit starting where the last job ended. Ties go to the lower address.</li>
-      <li>If no hole fits, either the job waits and is tried again whenever a job finishes, or the oldest jobs are removed until it fits. Waiting jobs are tried in the order they arrived, and a new job that fits goes in right away even while others wait.</li>
-      <li>When free memory is split into holes so that a job can't fit even though enough is free in total, that is <strong>external fragmentation</strong>.</li>
-      <li>Keys: <kbd>&rarr;</kbd> next, <kbd>&larr;</kbd> back, <kbd>Home</kbd>, <kbd>End</kbd>.</li>
-    </ul>
+  <details id="jobs-panel">
+    <summary>Job list as text</summary>
+    <p class="hint">One line per event. <code>A 15</code> means A arrives and needs 15, <code>15</code> alone gets a name automatically, and <code>A done</code> means A finishes. You can paste a whole list here.</p>
+    <textarea id="workload" rows="12" spellcheck="false" aria-label="Jobs, one event per line"></textarea>
+    <div id="workload-errors" class="errors" role="alert"></div>
   </details>
 
   <p id="source-link" class="footer" hidden></p>

@@ -71,7 +71,8 @@ export function* autoNames() {
   }
 }
 
-// Starting examples. Each one is small and shows one idea.
+// Starting examples. Each one is small and shows one idea, which `about`
+// says in a sentence under the example picker.
 export const PRESETS = [
   {
     id: 'first-vs-best',
@@ -79,9 +80,8 @@ export const PRESETS = [
     memorySize: 100,
     reserved: 10,
     whenFull: 'wait',
-    text: `# E can go in a hole of 20 or a hole of 10. Where it goes
-# decides whether F (20) fits next. Try first fit, then best fit.
-A 20
+    about: 'E can go in a hole of 20 or a hole of 10. Where it goes decides whether F (20) fits next. Try first fit, then best fit.',
+    text: `A 20
 B 30
 C 10
 D 30
@@ -96,9 +96,8 @@ F 20`,
     memorySize: 100,
     reserved: 10,
     whenFull: 'wait',
-    text: `# When G (30) arrives, 45 is free, but in three holes of 15.
-# G waits until C finishes and its neighbors join into one hole.
-A 15
+    about: 'When G (30) arrives, 45 is free, but in three holes of 15, so G must wait. That is external fragmentation. G loads once C finishes and the holes on each side of C join.',
+    text: `A 15
 B 15
 C 15
 D 15
@@ -116,9 +115,8 @@ C done`,
     memorySize: 100,
     reserved: 10,
     whenFull: 'remove-oldest',
-    text: `# Jobs never finish here. When one doesn't fit, the job that has
-# been in memory longest is removed, more than one if needed.
-A 30
+    about: "Jobs never finish here. When one doesn't fit, the job in memory longest is removed, more than one if needed.",
+    text: `A 30
 B 20
 C 25
 D 15
@@ -132,6 +130,7 @@ G 40`,
     memorySize: 100,
     reserved: 10,
     whenFull: 'wait',
+    about: 'Add jobs with Add job, or press Random jobs, then step through them.',
     text: '',
   },
 ];

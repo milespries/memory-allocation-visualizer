@@ -56,8 +56,7 @@ h1 { font-size: 1.5rem; line-height: 1.25; margin: 32px 0 4px; }
 h2, summary { font-size: 1rem; font-weight: 600; }
 h2 { margin: 0 0 8px; }
 p { margin: 0 0 4px; }
-code, kbd { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
-kbd { padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9em; }
 a { color: var(--accent); }
 
 .lede { color: var(--muted); margin-bottom: 24px; }
@@ -66,7 +65,6 @@ a { color: var(--accent); }
 /* Form controls */
 
 label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--muted); }
-label.inline { flex-direction: row; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.875rem; }
 
 input, select, textarea, button {
   font: inherit;
@@ -95,6 +93,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
 .setup { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; }
 .setup .errors { flex-basis: 100%; grid-column: 1 / -1; margin: 0; }
+.about { max-width: 70ch; margin: -8px 0 20px; }
+.about:empty { display: none; }
 input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 
 /* The memory bar */
@@ -186,7 +186,7 @@ button.block.job:hover { filter: brightness(1.08); }
 .explanation .outcome { font-weight: 600; }
 .explanation .prompt { color: var(--accent); font-weight: 600; }
 .explanation .right { color: var(--chosen); font-weight: 600; }
-.explanation .wrong, .explanation .error { color: var(--error); font-weight: 600; }
+.explanation .wrong { color: var(--error); font-weight: 600; }
 .explanation button { margin-top: 4px; }
 
 .stats { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 12px 0 0; font-size: 0.8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -226,9 +226,9 @@ summary { padding: 12px 0; cursor: pointer; }
 details[open] { padding-bottom: 20px; }
 details[open] > summary { margin-bottom: 4px; }
 
-.add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin-bottom: 12px; }
+.add-job { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; margin: 0 0 16px; }
 .add-job input:not([type]) { width: 5.5em; }
-#random, #use-code { margin-top: 8px; }
+.add-job .hint { flex-basis: 100%; margin: 0; }
 .errors { color: var(--error); font-size: 0.875rem; margin: 6px 0; }
 .errors:empty { display: none; }
 .errors p { margin: 0 0 4px; }
@@ -240,11 +240,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 thead th { font-size: 0.8rem; color: var(--muted); font-weight: 600; vertical-align: bottom; white-space: normal; }
 tbody th { font-weight: inherit; }
 tr.current th, tr.current td { font-weight: 700; }
-td.message { text-align: left; white-space: normal; }
 td.best { color: var(--chosen); }
-
-.about { margin: 0; padding-left: 20px; max-width: 70ch; font-size: 0.95rem; }
-.about li { margin-bottom: 6px; }
 
 .footer { margin-top: 24px; font-size: 0.875rem; color: var(--muted); }
 
@@ -260,5 +256,5 @@ td.best { color: var(--chosen); }
 
 @media print {
   body { background: #ffffff; }
-  .step-buttons, .guess, details { display: none; }
+  .step-buttons, .guess, .add-job, details { display: none; }
 }

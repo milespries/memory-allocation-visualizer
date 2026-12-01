@@ -9,16 +9,16 @@
 //   "remove-oldest"  the job that has been in memory longest is removed,
 //                    again and again, until a hole fits the new job.
 
-import { createMemory, holesOf, jobsOf, findJob, place, release, summarize } from './memory.js';
+import { createMemory, holesOf, findJob, place, release, summarize } from './memory.js';
 
-// "You choose" mode: the user picks each hole by clicking.
-export const MANUAL = { label: 'You choose', manual: true };
+// "You pick the hole" mode: the user picks each hole by clicking.
+export const MANUAL = { label: 'You pick the hole', manual: true };
 
 export function choiceKey(eventIndex, jobName) {
   return `${eventIndex}:${jobName}`;
 }
 
-// Thrown from decide() to stop the whole run when "You choose" mode needs a
+// Thrown from decide() to stop the whole run when "You pick the hole" needs a
 // click that hasn't happened yet.
 class Pending {
   constructor(info) {
@@ -32,14 +32,13 @@ class Pending {
 //   whenFull              "wait" or "remove-oldest"
 //   events                from parseWorkload
 //   choices               for MANUAL: a Map from choiceKey() to an address
-// Returns { steps, pending, error }:
+// Returns { steps, pending }:
 //   steps    step 0 is the starting memory, then one step per event. Each
 //            step has notes (what happened before the search, such as
 //            removals), trace (the search), and outcome (what came of it)
 //   pending  set when MANUAL needs the user to pick a hole; the run stops
 //            there. The last step is then the event waiting for the pick,
 //            showing memory and what happened up to that moment
-//   error    set when a written policy fails; the run stops there
 export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', events, choices = new Map() }) {
   let blocks = createMemory(memorySize, reserved);
   let waiting = [];
@@ -89,12 +88,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       }
       return { at, trace: { job, checks: [], reason: `You put it at ${at}.` } };
     }
-    const info = {
-      memorySize,
-      lastEnd,
-      jobs: jobsOf(blocks).map((b) => ({ name: b.owner, start: b.start, size: b.size })),
-    };
-    const result = policy.choose(holes, job, info);
+    const result = policy.choose(holes, job, { lastEnd });
     const at = result.at;
     const checks = result.checks.map((c) => ({ ...c, chosen: at !== null && c.start <= at && at < c.start + c.size }));
     return { at, trace: { job, checks, reason: result.reason } };
@@ -122,7 +116,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     let removedNow = 0;
     let { at, trace } = decide(job, k, { title, notes });
     if (at === null && whenFull === 'remove-oldest') {
-      const { free, largestHole } = summarize(blocks);
+      const { free } = summarize(blocks);
       while (at === null && loadOrder.length > 0) {
         const oldest = loadOrder.shift();
         const size = findJob(blocks, oldest).size;
@@ -130,7 +124,6 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         removedNow++;
         removedTotal++;
         notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`
-          : largestHole >= job.size ? `Your policy placed nothing, so the oldest job, ${oldest} (${size}), is removed.`
           : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.`
           : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
         ({ at, trace } = decide(job, k, { title, notes }));
@@ -139,9 +132,8 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
     if (at === null) {
       waiting.push(job);
       everWaited.add(job.name);
-      const { free, largestHole } = summarize(blocks);
-      const outcome = largestHole >= job.size ? `${job.name} has to wait: your policy placed nothing.`
-        : free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.`
+      const { free } = summarize(blocks);
+      const outcome = free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.`
         : `${job.name} has to wait: only ${free} is free.`;
       snapshot(event, title, notes, trace, { removedNow, outcome: [outcome] });
       return;
@@ -190,23 +182,19 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
   };
 
   let pending = null;
-  let error = null;
   for (let k = 0; k < events.length; k++) {
     try {
       if (events[k].type === 'arrive') arrive(events[k], k);
       else finish(events[k], k);
     } catch (e) {
-      if (e instanceof Pending) {
-        const { step, ...info } = e.info;
-        pending = { ...info, stepIndex: steps.length };
-        steps.push(step);
-      } else {
-        error = { eventIndex: k, message: e.message };
-      }
+      if (!(e instanceof Pending)) throw e;
+      const { step, ...info } = e.info;
+      pending = { ...info, stepIndex: steps.length };
+      steps.push(step);
       break;
     }
   }
-  return { steps, pending, error };
+  return { steps, pending };
 }
 
 function startNote(size, reserved) {

@@ -28,10 +28,6 @@ export function holesOf(blocks) {
   return blocks.filter((b) => b.owner === null);
 }
 
-export function jobsOf(blocks) {
-  return blocks.filter((b) => b.owner !== null && b.owner !== OS);
-}
-
 export function findJob(blocks, name) {
   return blocks.find((b) => b.owner === name) || null;
 }

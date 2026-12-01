@@ -4,10 +4,9 @@
 //   choose(holes, job, info) -> { at, checks, reason }
 // holes  the free blocks in address order, each { start, size }
 // job    { name, size }
-// info   { memorySize, lastEnd, jobs } where lastEnd is the address just
-//        after the job placed most recently (null before the first one), and
-//        jobs lists the blocks in use as { name, start, size }
-// at     the address to put the job at, or null when the policy finds no hole
+// info   { lastEnd }, the address just after the job placed most recently
+//        (null before the first one). Only next fit uses it.
+// at     the address to put the job at, or null when no hole fits
 // checks the holes the policy looked at, in the order it looked, each
 //        { start, size, note }, so the page can show the search step by step
 // reason one short sentence: the rule the policy follows
@@ -82,95 +81,3 @@ export const POLICIES = {
   worst: { label: 'Worst fit', choose: bySize('Worst fit checks every hole and takes the largest.', (a, b) => a > b) },
   next: { label: 'Next fit', choose: nextFit },
 };
-
-// A policy the user writes. The source must define a function named choose.
-// It gets copies of the holes, the job and the info, and returns one of:
-//   a hole from the list (the job goes at the start of that hole)
-//   an address (the job goes there; it must be inside a hole with room)
-//   null (no place: the job waits or the oldest job is removed)
-// Returns { policy } or { error } with a message for the page to show.
-export function compilePolicy(source) {
-  let run;
-  try {
-    run = new Function(`"use strict";\n${source}\n;return typeof choose === "function" ? choose : null;`);
-  } catch (e) {
-    return { error: `Your policy has a syntax error: ${e.message}` };
-  }
-  let fn;
-  try {
-    fn = run();
-  } catch (e) {
-    return { error: `Your policy code has an error: ${e.message}` };
-  }
-  if (!fn) return { error: 'Your policy needs a function named choose.' };
-
-  const choose = (holes, job, info) => {
-    const checks = holes.map((h) => ({ start: h.start, size: h.size, note: noteFor(h, job) }));
-    let result;
-    try {
-      result = fn(
-        holes.map((h) => ({ start: h.start, size: h.size, end: h.start + h.size })),
-        { name: job.name, size: job.size },
-        { memorySize: info.memorySize, lastEnd: info.lastEnd, jobs: info.jobs.map((j) => ({ ...j })) },
-      );
-    } catch (e) {
-      throw new Error(`Your policy stopped with an error: ${e.message}`);
-    }
-    if (result === null || result === undefined) {
-      return { at: null, checks, reason: 'Your policy placed nothing.' };
-    }
-    const at = typeof result === 'number' ? result : result && typeof result.start === 'number' ? result.start : NaN;
-    if (!Number.isInteger(at)) {
-      throw new Error('Your policy must return a hole from the list, an address, or null.');
-    }
-    const hole = holes.find((h) => h.start <= at && at + job.size <= h.start + h.size);
-    if (!hole) {
-      throw new Error(`Your policy picked address ${at}, but job ${job.name} (${job.size}) does not fit there.`);
-    }
-    return { at, checks, reason: `Your policy put it at ${at}.` };
-  };
-  return { policy: { label: 'My policy', choose } };
-}
-
-export const POLICY_EXAMPLES = [
-  {
-    name: 'First fit (a starting point)',
-    source: `// holes: the free blocks, lowest address first. Each has start, size and end.
-// job: the job to place, with name and size.
-// info: memorySize, lastEnd (the address just after the last job placed) and jobs.
-// Return a hole, an address, or null to not place the job.
-function choose(holes, job, info) {
-  for (const hole of holes) {
-    if (hole.size >= job.size) return hole;
-  }
-  return null;
-}`,
-  },
-  {
-    name: 'Best fit, but avoid tiny leftovers',
-    source: `// Like best fit, but skip holes that would leave a sliver smaller
-// than 3, since a sliver that small is unlikely to be used again.
-function choose(holes, job, info) {
-  const ok = holes.filter((h) => h.size === job.size || h.size - job.size >= 3);
-  const pool = ok.length > 0 ? ok : holes.filter((h) => h.size >= job.size);
-  let best = null;
-  for (const hole of pool) {
-    if (hole.size >= job.size && (best === null || hole.size < best.size)) best = hole;
-  }
-  return best;
-}`,
-  },
-  {
-    name: 'Small jobs low, big jobs high',
-    source: `// Small jobs go at the bottom of the lowest hole that fits. Big jobs go
-// at the top of the highest hole that fits. Keeping the two apart can
-// leave bigger holes in the middle.
-function choose(holes, job, info) {
-  const fitting = holes.filter((h) => h.size >= job.size);
-  if (fitting.length === 0) return null;
-  if (job.size <= info.memorySize / 10) return fitting[0];
-  const top = fitting[fitting.length - 1];
-  return top.end - job.size;
-}`,
-  },
-];

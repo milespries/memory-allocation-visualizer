@@ -65,7 +65,7 @@ function assemble(js) {
   const header = [
     '<!--',
     '  Memory Allocation Visualizer: contiguous memory allocation with first fit,',
-    '  best fit, worst fit, next fit and policies you write yourself.',
+    '  best fit, worst fit and next fit, or pick each hole yourself.',
     '',
     '  This one file is the whole program. Open it in any web browser; it needs',
     '  no internet connection and no install.',

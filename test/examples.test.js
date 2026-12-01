@@ -12,7 +12,6 @@ function run(presetId, policy) {
   const { events, errors } = parseWorkload(preset.text);
   assert.deepEqual(errors, []);
   const result = simulate({ ...preset, events, policy: POLICIES[policy] });
-  assert.equal(result.error, null);
   return result;
 }
 

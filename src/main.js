@@ -4,7 +4,7 @@
 // every change ends with update().
 
 import { OS, holesOf } from './memory.js';
-import { POLICIES, POLICY_EXAMPLES, compilePolicy } from './policies.js';
+import { POLICIES } from './policies.js';
 import { simulate, MANUAL, choiceKey } from './simulate.js';
 import { parseWorkload, PRESETS, NAME, autoNames, randomWorkload } from './workload.js';
 import { quizFor } from './quiz.js';
@@ -19,16 +19,14 @@ const state = {
   reserved: PRESETS[0].reserved,
   whenFull: PRESETS[0].whenFull,
   text: PRESETS[0].text,
+  // The sentence under the example picker, or null once the jobs are edited.
+  about: PRESETS[0].about,
   policyId: 'first',
-  // customSource is the code in the box. appliedSource is the code My policy
-  // runs, set by the Use this code button.
-  customSource: POLICY_EXAMPLES[0].source,
-  appliedSource: POLICY_EXAMPLES[0].source,
   step: 0,
   seed: 1,
   guess: false,
 };
-// Hole picks made in "You choose" mode, by choiceKey().
+// Hole picks made in "You pick the hole" mode, by choiceKey().
 let choices = new Map();
 // Guess first: the question waiting for a click ({ job, answer }) about the
 // next step, how the last guess went, and the score since the mode was
@@ -36,9 +34,6 @@ let choices = new Map();
 let question = null;
 let verdict = null;
 let score = { right: 0, asked: 0 };
-// My policy compiled from state.appliedSource. Compiling runs the code, so it
-// happens only when My policy is picked or Use this code is pressed.
-let custom = null;
 // Everything computed from the state; rebuilt by update().
 let run = null;
 
@@ -46,22 +41,10 @@ function compute() {
   const { events, errors } = parseWorkload(state.text);
   const base = { memorySize: state.memorySize, reserved: state.reserved, whenFull: state.whenFull, events };
 
-  let result;
-  if (state.policyId === 'custom' && custom.error) {
-    // Show the starting memory with the error, since nothing can run.
-    result = { ...simulate({ ...base, events: [], policy: POLICIES.first }), error: { eventIndex: 0, message: custom.error } };
-  } else {
-    const policy = state.policyId === 'custom' ? custom.policy : state.policyId === 'manual' ? MANUAL : POLICIES[state.policyId];
-    result = simulate({ ...base, policy, choices });
-  }
-
-  const compare = Object.entries(POLICIES).map(([id, policy]) => ({ id, label: policy.label, result: simulate({ ...base, policy }) }));
-  if (state.policyId === 'custom') {
-    compare.push({ id: 'custom', label: 'My policy', result });
-  }
-
-  const customError = state.policyId === 'custom' ? custom.error : null;
-  return { events, errors, customError, result, compare, colors: colorMap(events) };
+  const policy = state.policyId === 'manual' ? MANUAL : POLICIES[state.policyId];
+  const result = simulate({ ...base, policy, choices });
+  const compare = Object.entries(POLICIES).map(([id, p]) => ({ id, label: p.label, result: simulate({ ...base, policy: p }) }));
+  return { events, errors, result, compare, colors: colorMap(events) };
 }
 
 function guessing() {
@@ -82,10 +65,10 @@ function render() {
   const step = steps[state.step];
   const atLast = state.step === steps.length - 1;
   const pending = atLast ? result.pending : null;
-  const error = atLast ? result.error : null;
-  const stuck = Boolean(pending || error);
 
-  $('step-label').textContent = steps.length === 1 && !stuck ? 'No jobs' : `Step ${state.step} of ${steps.length - 1}`;
+  // While a pick is waiting, the number of steps isn't known yet.
+  $('step-label').textContent = steps.length === 1 && !pending ? 'No jobs'
+    : result.pending ? `Step ${state.step}` : `Step ${state.step} of ${steps.length - 1}`;
   $('to-start').disabled = state.step === 0;
   $('back').disabled = state.step === 0;
   $('next').disabled = atLast || Boolean(question);
@@ -101,26 +84,26 @@ function render() {
     checks: choosing ? [] : step.trace ? step.trace.checks : [],
     placed: choosing ? [] : step.placed,
     pickable: pending ? pending.holes : question ? holesOf(step.blocks) : null,
-    onJob: stuck || question ? null : finishJob,
+    onJob: pending || question ? null : finishJob,
     onHole: question ? guessHole : pickHole,
   });
   if (question) {
     renderQuestion($('explanation'), { job: question.job, policyLabel: POLICIES[state.policyId].label, whenFull: state.whenFull, onNoHole: () => guessHole(null) });
   } else {
-    renderExplanation($('explanation'), { step, pending, error, verdict, hint: stuck ? null : hint() });
+    renderExplanation($('explanation'), { step, pending, verdict, hint: pending ? null : hint() });
   }
   renderStats($('stats'), step, state.whenFull);
   renderHistory($('history'), { steps, current: state.step, colors, onPick: pickStep });
   renderCompare($('compare'), { rows: run.compare, currentId: state.policyId, whenFull: state.whenFull });
 
+  $('about').textContent = state.about || '';
   setChildren($('workload-errors'), ...run.errors.map((e) => Object.assign(document.createElement('p'), { textContent: e.message })));
-  $('custom-error').textContent = run.customError || '';
-  for (const node of $('add-job').elements) node.disabled = stuck || Boolean(question);
+  for (const node of $('add-job').elements) node.disabled = Boolean(pending || question);
 }
 
 function hint() {
   if (state.step > 0) return null;
-  return run.events.length > 0 ? 'Press Next to bring in the first job.' : 'No jobs yet. Add some under Edit jobs.';
+  return run.events.length > 0 ? 'Press Next to bring in the first job.' : 'No jobs yet. Add a job above, or press Random jobs.';
 }
 
 function goTo(index) {
@@ -256,23 +239,20 @@ function setupControls() {
   const preset = $('preset');
   for (const p of PRESETS) preset.append(new Option(p.name, p.id));
   // Shown once the setup or jobs are changed; there is nothing to pick.
-  const edited = new Option('(edited)', 'changed');
+  const edited = new Option('(your own jobs)', 'changed');
   edited.disabled = true;
   preset.append(edited);
-  const example = $('custom-example');
-  example.append(new Option('(your own code)', ''));
-  POLICY_EXAMPLES.forEach((e, i) => example.append(new Option(e.name, String(i))));
 
   syncInputs();
 
   preset.addEventListener('change', () => {
     const p = PRESETS.find((x) => x.id === preset.value);
     if (!p) return;
-    Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, step: 0 });
+    Object.assign(state, { presetId: p.id, memorySize: p.memorySize, reserved: p.reserved, whenFull: p.whenFull, text: p.text, about: p.about, step: 0 });
     choices = new Map();
     syncInputs();
-    if (p.text === '') $('jobs-panel').open = true;
     update();
+    if (p.text === '') $('add-size').focus();
   });
 
   $('memory-size').addEventListener('input', setSizes);
@@ -280,10 +260,6 @@ function setupControls() {
 
   $('policy').addEventListener('change', () => {
     state.policyId = $('policy').value;
-    if (state.policyId === 'custom') {
-      $('custom-panel').open = true;
-      custom = compilePolicy(state.appliedSource);
-    }
     update();
   });
   $('when-full').addEventListener('change', () => {
@@ -302,7 +278,7 @@ function setupControls() {
   $('random').addEventListener('click', () => {
     state.seed += 1;
     const size = state.memorySize - state.reserved;
-    state.text = `# Random jobs (seed ${state.seed})\n` + randomWorkload({
+    state.text = randomWorkload({
       seed: state.seed,
       count: 24,
       minSize: Math.max(1, Math.round(size * 0.03)),
@@ -311,29 +287,8 @@ function setupControls() {
     $('workload').value = state.text;
     state.step = 0;
     markChanged();
+    state.about = 'Random jobs. Step through them, or look at Compare policies below to see how each policy does with them.';
     choices = new Map();
-    update();
-  });
-
-  example.addEventListener('change', () => {
-    if (example.value === '') return;
-    const isExample = POLICY_EXAMPLES.some((e) => e.source === state.customSource);
-    if (!isExample && !window.confirm('Replace your policy code with this example?')) {
-      example.value = '';
-      return;
-    }
-    state.customSource = POLICY_EXAMPLES[Number(example.value)].source;
-    $('custom-source').value = state.customSource;
-  });
-  $('custom-source').addEventListener('input', () => {
-    state.customSource = $('custom-source').value;
-    syncExample();
-  });
-  $('use-code').addEventListener('click', () => {
-    state.appliedSource = state.customSource;
-    state.policyId = 'custom';
-    $('policy').value = 'custom';
-    custom = compilePolicy(state.appliedSource);
     update();
   });
 
@@ -377,12 +332,8 @@ function setupControls() {
 
 function markChanged() {
   state.presetId = 'changed';
+  state.about = null;
   $('preset').value = 'changed';
-}
-
-function syncExample() {
-  const i = POLICY_EXAMPLES.findIndex((e) => e.source === state.customSource);
-  $('custom-example').value = i >= 0 ? String(i) : '';
 }
 
 function syncInputs() {
@@ -396,8 +347,6 @@ function syncInputs() {
   $('when-full').value = state.whenFull;
   $('guess').checked = state.guess;
   $('workload').value = state.text;
-  $('custom-source').value = state.customSource;
-  syncExample();
 }
 
 function showSourceLink() {

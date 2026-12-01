@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createMemory, place, release, summarize } from '../src/memory.js';
-import { POLICIES, POLICY_EXAMPLES, compilePolicy } from '../src/policies.js';
+import { POLICIES } from '../src/policies.js';
 import { simulate, MANUAL, choiceKey } from '../src/simulate.js';
 import { parseWorkload, randomWorkload } from '../src/workload.js';
 
@@ -59,53 +59,6 @@ test('best fit breaks ties by lower address', () => {
   assert.equal(POLICIES.worst.choose(holes, { name: 'X', size: 1 }, { lastEnd: null }).at, 0);
 });
 
-test('a written policy can return a hole, an address, or null', () => {
-  const holes = [{ start: 10, size: 20 }];
-  const info = { memorySize: 100, lastEnd: null, jobs: [] };
-  const job = { name: 'X', size: 5 };
-  const top = compilePolicy('function choose(holes, job) { return holes[0].end - job.size; }');
-  assert.equal(top.policy.choose(holes, job, info).at, 25);
-  const none = compilePolicy('function choose() { return null; }');
-  assert.equal(none.policy.choose(holes, job, info).at, null);
-  const bad = compilePolicy('function choose() { return 28; }');
-  assert.throws(() => bad.policy.choose(holes, job, info), /does not fit/);
-  assert.match(compilePolicy('function choose( {').error, /syntax/);
-  const thrown = compilePolicy('null.x; function choose() { return null; }').error;
-  assert.match(thrown, /^Your policy code has an error/);
-  assert.doesNotMatch(thrown, /syntax/);
-  assert.match(compilePolicy('const x = 1;').error, /named choose/);
-});
-
-test('the example policies compile and run a whole workload', () => {
-  const { events } = parseWorkload(randomWorkload({ seed: 7, count: 40 }));
-  for (const example of POLICY_EXAMPLES) {
-    const { policy, error } = compilePolicy(example.source);
-    assert.equal(error, undefined, example.name);
-    const result = simulate({ memorySize: 200, policy, whenFull: 'wait', events });
-    assert.equal(result.error, null, example.name);
-  }
-});
-
-test('the first example policy behaves exactly like first fit', () => {
-  const { events } = parseWorkload(randomWorkload({ seed: 3, count: 60 }));
-  const { policy } = compilePolicy(POLICY_EXAMPLES[0].source);
-  const mine = simulate({ memorySize: 150, policy, events });
-  const first = simulate({ memorySize: 150, policy: POLICIES.first, events });
-  assert.deepEqual(
-    mine.steps.map((s) => owners(s.blocks)),
-    first.steps.map((s) => owners(s.blocks)),
-  );
-});
-
-test('a policy error stops the run and says where', () => {
-  const { policy } = compilePolicy('function choose() { throw new Error("oops"); }');
-  const { events } = parseWorkload('A 5\nB 5');
-  const result = simulate({ memorySize: 20, policy, events });
-  assert.equal(result.steps.length, 1);
-  assert.equal(result.error.eventIndex, 0);
-  assert.match(result.error.message, /oops/);
-});
-
 test('waiting jobs load when room opens up, in arrival order', () => {
   const { events } = parseWorkload('A 6\nB 4\nC 5\nD 3\nA done');
   const result = simulate({ memorySize: 10, policy: POLICIES.first, whenFull: 'wait', events });
@@ -141,7 +94,6 @@ test('you-choose mode stops for a choice, then uses it', () => {
 test('odd events are explained instead of breaking the run', () => {
   const { events } = parseWorkload('A 5\nA 3\nZ done\nB 50\nC 6\nC done');
   const result = simulate({ memorySize: 10, policy: POLICIES.first, events });
-  assert.equal(result.error, null);
   const notes = result.steps.slice(1).map((s) => [...s.notes, ...s.outcome].join(' '));
   assert.match(notes[1], /already a job named A/);
   assert.match(notes[2], /isn't in memory/);
@@ -196,12 +148,6 @@ test('a job that fits nowhere with enough free in all is called external fragmen
   const { events } = parseWorkload('A 20\nB 20\nC 20\nD 20\nE 10\nB done\nD done\nF 30');
   const remove = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.first, whenFull: 'remove-oldest', events });
   assert.equal(remove.steps.at(-1).notes[0], 'No hole fits, though 40 is free in all, so the oldest job, A (20), is removed. This is external fragmentation.');
-});
-
-test('a written policy that places nothing is not blamed on the holes', () => {
-  const { policy } = compilePolicy('function choose() { return null; }');
-  const result = simulate({ memorySize: 20, policy, events: parseWorkload('A 10').events });
-  assert.equal(result.steps.at(-1).outcome[0], 'A has to wait: your policy placed nothing.');
 });
 
 test('next fit says which hole its search starts with', () => {

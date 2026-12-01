@@ -59,7 +59,7 @@ function badge(n, chosen) {
 //   blocks, colors
 //   checks    holes the policy looked at, numbered on the bar in order
 //   placed    names of jobs loaded in this step, outlined
-//   pickable  holes the user can click in "You choose" mode
+//   pickable  holes the user can click in "You pick the hole" mode
 //   onJob(name), onHole(start)
 export function renderMemory(container, { blocks, colors, checks = [], placed = [], pickable = null, onJob, onHole }) {
   const total = blocks.reduce((sum, b) => sum + b.size, 0);
@@ -131,7 +131,7 @@ function renderAddresses(blocks, total, barWidth) {
 // The step's story: what happened, and for a placement, every hole the
 // policy looked at, numbered like the badges on the bar. verdict is how a
 // "Guess first" guess about this step went; hint is shown last.
-export function renderExplanation(container, { step, pending, error, verdict, hint }) {
+export function renderExplanation(container, { step, pending, verdict, hint }) {
   const parts = [];
   if (verdict) parts.push(el('p', { class: verdict.right ? 'right' : 'wrong', text: verdict.text }));
   parts.push(el('h3', { text: step.title }));
@@ -148,7 +148,6 @@ export function renderExplanation(container, { step, pending, error, verdict, hi
     const who = step.waiting.some((j) => j.name === name) ? `${name} was waiting and needs ${size}.` : `${name} needs ${size}.`;
     parts.push(el('p', { class: 'prompt', text: `${who} Click an outlined hole to put it there.` }));
   }
-  if (error) parts.push(el('p', { class: 'error', text: error.message }));
   if (hint) parts.push(el('p', { class: 'prompt', text: hint }));
   setChildren(container, ...parts);
 }
@@ -227,18 +226,14 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
     // With no holes there is no largest hole, and 0 would read as the worst result.
     { head: 'Largest hole', value: (s) => (s.holeCount > 0 ? s.largestHole : '–') },
   ];
-  const finals = new Map(rows.filter((r) => !r.result.error).map((r) => [r.id, lastOf(r.result.steps).stats]));
+  const finals = new Map(rows.map((r) => [r.id, lastOf(r.result.steps).stats]));
   const best = finals.size < 2 ? null : Math.min(...[...finals.values()].map(columns[0].value));
 
   const head = el('thead', {}, el('tr', {}, el('th', { scope: 'col', text: 'Policy' }), columns.map((c) => el('th', { scope: 'col', text: c.head }))));
   const body = el('tbody', {}, rows.map((r) => {
     const label = el('th', { scope: 'row', text: r.label });
-    const rowClass = r.id === currentId ? 'current' : null;
-    if (r.result.error) {
-      return el('tr', { class: rowClass }, label, el('td', { class: 'message', colspan: String(columns.length), text: r.result.error.message }));
-    }
     const stats = finals.get(r.id);
-    return el('tr', { class: rowClass }, label, columns.map((c, i) => {
+    return el('tr', { class: r.id === currentId ? 'current' : null }, label, columns.map((c, i) => {
       const v = c.value(stats);
       return el('td', { class: i === 0 && v === best ? 'best' : null, text: String(v) });
     }));
