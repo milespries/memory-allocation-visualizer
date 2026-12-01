@@ -1,7 +1,7 @@
 {
   "name": "memory-allocation-visualizer",
   "version": "0.1.0",
-  "description": "A browser visualizer for contiguous memory allocation: first fit, best fit, worst fit and next fit, step by step.",
+  "description": "Step-by-step browser visualizer for contiguous memory allocation: first, best, worst and next fit, and external fragmentation.",
   "homepage": "https://github.com/milespries/memory-allocation-visualizer",
   "type": "module",
   "private": true,
