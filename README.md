@@ -45,8 +45,6 @@ Edit the files in `src/`, build, then open `dist/memory-visualizer.html`. (`src/
 | `tools/build.js` | Bundling the JavaScript with esbuild and putting it and the CSS into one HTML file |
 | `test/` | Tests, including checks that each example still shows its idea |
 
-There is no framework; the page is small enough not to need one. The simulator reruns from the start on every change (a few hundred events take a few milliseconds), which makes stepping backward and editing anywhere in the list simple.
-
 ## How it was made
 
 Made with Claude Opus 5.5.

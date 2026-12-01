@@ -70,7 +70,7 @@ function assemble(js) {
     '  This one file is the whole program. Open it in any web browser; it needs',
     '  no internet connection and no install.',
     '',
-    source ? `  Source: ${source}` : '  Source: the os-memory-visualizer repository.',
+    ...(source ? [`  Source: ${source}`] : []),
     `  Built from ${gitDescription()} with tools/build.js.`,
     '  To change it, edit the files in src/ and rebuild instead of editing this file.',
     '-->',
