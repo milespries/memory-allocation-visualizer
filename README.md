@@ -1,51 +1,21 @@
 # Memory Allocation Visualizer
 
-A browser visualizer for **contiguous memory allocation with dynamic partitions**: every job needs one unbroken block of memory, jobs come and go, and free memory breaks into holes.
+Step through contiguous memory allocation in the browser. Jobs arrive and finish, a policy (first, best, worst or next fit) picks a hole for each one, and you can watch free memory break up into smaller holes. You can also pick each hole yourself.
 
-The whole program is one HTML file, `dist/memory-visualizer.html`. Download it and open it in any browser. It works offline and installs nothing.
+To use it, download [`dist/memory-visualizer.html`](dist/memory-visualizer.html) and open it in a browser. It's one file and works offline.
 
-## What it does
+![The page partway through an example: job G waits because 45 is free but split into three holes of 15](docs/screenshot.png)
 
-Pick an example, press **Next**, and watch each job go into memory. Each step shows which holes the policy checked, in order, and which one it chose. Below the memory is a strip for every step, so you can see the holes build up over time.
+Made with Claude Opus 5.5.
 
-- **Policies:** first fit, best fit, worst fit and next fit, or **You pick the hole** to place each job yourself.
-- **When no hole fits**, the job either waits or the oldest job in memory is removed until it fits.
-- **Add job** and **Random jobs** sit under the step buttons. A new job arrives right after the step on screen, and clicking a job in memory finishes it.
-- **Guess first:** before each job is placed, click the hole you think the policy will pick, and keep score.
-- **Compare policies** runs the same jobs with every policy. **Job list as text** lets you paste a whole list, one event per line (`A 15`, `A done`).
+## Development
 
-The examples each show one idea:
-
-- **First fit vs best fit:** where one small job goes decides whether the next, bigger job fits.
-- **Enough free, but no hole fits:** a job waits with 45 free, because the free memory is in three holes of 15 (external fragmentation).
-- **Memory full: remove the oldest:** jobs never finish, so the oldest are removed to make room, sometimes two at once.
-
-It replaces an older Java applet simulator that no longer runs in browsers.
-
-## Working on it
-
-Needs [Node.js](https://nodejs.org/) 20 or newer.
+Needs Node.js 20 or newer.
 
 ```sh
-npm install      # once: installs esbuild, used only for the build
+npm install
 npm test
 npm run build    # writes dist/memory-visualizer.html
 ```
 
-Edit the files in `src/`, build, then open `dist/memory-visualizer.html`. (`src/index.html` uses JavaScript modules, which browsers won't load from a plain file, so open the built file.)
-
-| File | What it does |
-|---|---|
-| `src/memory.js` | The memory map: blocks, holes, placing and freeing jobs |
-| `src/policies.js` | First, best, worst and next fit |
-| `src/workload.js` | Reading the job list text, the examples, random job lists |
-| `src/simulate.js` | Running the jobs one event at a time and keeping every step |
-| `src/quiz.js` | The right answer for each Guess first question |
-| `src/view.js` | Drawing the memory bar, explanation, numbers, history and comparison |
-| `src/main.js` | Connecting the page controls to the rest |
-| `tools/build.js` | Bundling the JavaScript with esbuild and putting it and the CSS into one HTML file |
-| `test/` | Tests for memory, the policies, the simulator, Guess first and the examples |
-
-## How it was made
-
-Made with Claude Opus 5.5.
+The code is in `src/`: `memory.js` is the memory map, `policies.js` the fit rules, `simulate.js` runs the jobs and keeps every step, and `view.js` and `main.js` draw the page. `tools/build.js` puts it all into the one HTML file. After a change, rebuild and open the built file.

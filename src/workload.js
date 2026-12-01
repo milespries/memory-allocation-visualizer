@@ -96,7 +96,7 @@ F 20`,
     memorySize: 100,
     reserved: 10,
     whenFull: 'wait',
-    about: 'When G (30) arrives, 45 is free, but in three holes of 15, so G must wait. That is external fragmentation. G loads once C finishes and the holes on each side of C join.',
+    about: 'When G (30) arrives, 45 is free, but split into three holes of 15. See what happens to G, and again when C finishes.',
     text: `A 15
 B 15
 C 15
