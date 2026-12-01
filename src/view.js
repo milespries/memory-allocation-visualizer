@@ -180,8 +180,8 @@ function shortLabel(step) {
   return e.type === 'arrive' ? `${e.name} ${e.size}` : `${e.name} done`;
 }
 
-// One thin bar per step, up to the current one. Later steps are left out so
-// they don't give away what happens next.
+// One thin bar per step, up to the current one, so the list grows as you
+// step. Later steps are left out so they don't give away what happens next.
 export function renderHistory(container, { steps, current, colors, onPick }) {
   const rows = steps.slice(0, current + 1).map((step) => {
     const total = step.stats.total;
@@ -203,14 +203,6 @@ export function renderHistory(container, { steps, current, colors, onPick }) {
     }, el('span', { class: 'label', text: `${step.index}`, 'aria-hidden': 'true' }), el('span', { class: 'event', text: shortLabel(step), 'aria-hidden': 'true' }), mini);
   });
   setChildren(container, ...rows);
-  const active = rows[current];
-  if (active) {
-    // Keep the current row in view inside the scrolling list only.
-    const top = active.offsetTop - container.offsetTop;
-    if (top < container.scrollTop || top + active.offsetHeight > container.scrollTop + container.clientHeight) {
-      container.scrollTop = top - container.clientHeight / 2;
-    }
-  }
 }
 
 // rows: [{ id, label, result }] where result is a finished simulate() run.

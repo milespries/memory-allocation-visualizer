@@ -164,21 +164,25 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       ? `${freed}, and it joins the free memory next to it into one hole, ${hole.start} to ${hole.start + hole.size - 1}.`
       : `${freed}, and that block becomes a hole.`];
 
-    // Try the waiting jobs again, in arrival order.
+    // Try the waiting jobs again, oldest first. Each one that fits goes in,
+    // and the step says how every one of them did.
     const placed = [];
     const outcome = [];
-    let trace = null;
+    const tried = [];
     for (const job of [...waiting]) {
       const result = decide(job, k, { title, notes, placed, outcome });
-      if (result.at !== null) {
-        load(job, result.at);
-        waiting = waiting.filter((w) => w.name !== job.name);
-        placed.push(job.name);
-        trace = result.trace;
-        outcome.push(`${job.name} was waiting and fits now. It goes in at ${result.at} to ${result.at + job.size - 1}.`);
+      if (result.at === null) {
+        tried.push(`${job.name} (${job.size}) still doesn't fit`);
+        continue;
       }
+      load(job, result.at);
+      waiting = waiting.filter((w) => w.name !== job.name);
+      placed.push(job.name);
+      tried.push(`${job.name} (${job.size}) fits`);
+      outcome.push(`${job.name} was waiting and goes in at ${result.at} to ${result.at + job.size - 1}.`);
     }
-    snapshot(event, title, notes, trace, { placed, outcome });
+    if (tried.length > 0) notes.push(`The waiting jobs are tried again, oldest first: ${tried.join(', ')}.`);
+    snapshot(event, title, notes, null, { placed, outcome });
   };
 
   let pending = null;

@@ -66,6 +66,8 @@ test('waiting jobs load when room opens up, in arrival order', () => {
   assert.equal(owners(last.blocks), 'C@0+5 -@5+1 B@6+4');
   assert.deepEqual(last.waiting.map((j) => j.name), ['D']);
   assert.equal(last.stats.waitedSoFar, 2);
+  assert.equal(last.notes[1], 'The waiting jobs are tried again, oldest first: C (5) fits, D (3) still doesn\'t fit.');
+  assert.deepEqual(last.outcome, ['C was waiting and goes in at 0 to 4.']);
 });
 
 test('remove the oldest takes out jobs until the new one fits', () => {

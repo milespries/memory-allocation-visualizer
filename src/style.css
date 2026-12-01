@@ -196,7 +196,7 @@ button.block.job:hover { filter: brightness(1.08); }
 /* Memory over time */
 
 .history-section { margin: 24px 0 16px; }
-.history { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
+.history { display: flex; flex-direction: column; }
 .history-row {
   display: grid;
   grid-template-columns: 2.5em 5.5em minmax(0, 1fr);
@@ -212,6 +212,7 @@ button.block.job:hover { filter: brightness(1.08); }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.history-row:hover { background: var(--soft); color: var(--text); }
 .history-row.current { background: var(--soft); color: var(--text); font-weight: 600; }
 .history-row .event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row .mini { position: relative; height: 12px; background: var(--free); border: 1px solid var(--line); }
