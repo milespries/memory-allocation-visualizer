@@ -7,7 +7,7 @@
   no internet connection and no install.
 
   Source: https://github.com/milespries/memory-allocation-visualizer
-  Built from commit f40b596 (2026-11-30) with tools/build.js.
+  Built from commit 58c17a0 (2026-12-01) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en" data-source="https://github.com/milespries/memory-allocation-visualizer">
@@ -215,7 +215,7 @@ button.block.job:hover { filter: brightness(1.08); }
 /* Memory over time */
 
 .history-section { margin: 24px 0 16px; }
-.history { display: flex; flex-direction: column; max-height: 320px; overflow-y: auto; }
+.history { display: flex; flex-direction: column; }
 .history-row {
   display: grid;
   grid-template-columns: 2.5em 5.5em minmax(0, 1fr);
@@ -231,6 +231,7 @@ button.block.job:hover { filter: brightness(1.08); }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+.history-row:hover { background: var(--soft); color: var(--text); }
 .history-row.current { background: var(--soft); color: var(--text); font-weight: 600; }
 .history-row .event { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .history-row .mini { position: relative; height: 12px; background: var(--free); border: 1px solid var(--line); }
@@ -346,6 +347,7 @@ td.best { color: var(--chosen); }
 
   <section class="history-section" aria-labelledby="history-title">
     <h2 id="history-title">Memory over time</h2>
+    <p class="hint">Memory after each step, one row per step, so you can watch the holes build up. Click a row to go back to that step.</p>
     <div id="history" class="history"></div>
   </section>
 
@@ -632,18 +634,21 @@ td.best { color: var(--chosen); }
       const notes = [hole.size > block.size ? `${freed}, and it joins the free memory next to it into one hole, ${hole.start} to ${hole.start + hole.size - 1}.` : `${freed}, and that block becomes a hole.`];
       const placed = [];
       const outcome = [];
-      let trace = null;
+      const tried = [];
       for (const job of [...waiting]) {
         const result = decide(job, k, { title, notes, placed, outcome });
-        if (result.at !== null) {
-          load(job, result.at);
-          waiting = waiting.filter((w) => w.name !== job.name);
-          placed.push(job.name);
-          trace = result.trace;
-          outcome.push(`${job.name} was waiting and fits now. It goes in at ${result.at} to ${result.at + job.size - 1}.`);
+        if (result.at === null) {
+          tried.push(`${job.name} (${job.size}) still doesn't fit`);
+          continue;
         }
+        load(job, result.at);
+        waiting = waiting.filter((w) => w.name !== job.name);
+        placed.push(job.name);
+        tried.push(`${job.name} (${job.size}) fits`);
+        outcome.push(`${job.name} was waiting and goes in at ${result.at} to ${result.at + job.size - 1}.`);
       }
-      snapshot(event, title, notes, trace, { placed, outcome });
+      if (tried.length > 0) notes.push(`The waiting jobs are tried again, oldest first: ${tried.join(", ")}.`);
+      snapshot(event, title, notes, null, { placed, outcome });
     };
     let pending = null;
     for (let k = 0; k < events.length; k++) {
@@ -999,13 +1004,6 @@ G 40`
       }, el("span", { class: "label", text: `${step.index}`, "aria-hidden": "true" }), el("span", { class: "event", text: shortLabel(step), "aria-hidden": "true" }), mini);
     });
     setChildren(container, ...rows);
-    const active = rows[current];
-    if (active) {
-      const top = active.offsetTop - container.offsetTop;
-      if (top < container.scrollTop || top + active.offsetHeight > container.scrollTop + container.clientHeight) {
-        container.scrollTop = top - container.clientHeight / 2;
-      }
-    }
   }
   function renderCompare(table, { rows, currentId, whenFull }) {
     const columns = [
