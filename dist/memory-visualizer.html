@@ -7,7 +7,7 @@
   no internet connection and no install.
 
   Source: https://github.com/milespries/memory-allocation-visualizer
-  Built from commit 58c17a0 (2026-12-01) with tools/build.js.
+  Built from commit 4768420 (2026-12-01) with tools/build.js.
   To change it, edit the files in src/ and rebuild instead of editing this file.
 -->
 <html lang="en" data-source="https://github.com/milespries/memory-allocation-visualizer">
@@ -744,7 +744,7 @@ F 20`
       memorySize: 100,
       reserved: 10,
       whenFull: "wait",
-      about: "When G (30) arrives, 45 is free, but in three holes of 15, so G must wait. That is external fragmentation. G loads once C finishes and the holes on each side of C join.",
+      about: "When G (30) arrives, 45 is free, but split into three holes of 15. See what happens to G, and again when C finishes.",
       text: `A 15
 B 15
 C 15
