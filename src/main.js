@@ -203,7 +203,8 @@ function addJob(event) {
   const inUse = step.blocks.some((b) => b.owner === name) || step.waiting.some((j) => j.name === name);
   const later = run.events.some((e, i) => i >= state.step && e.type === 'arrive' && e.name === name);
   let problem = '';
-  if (!NAME.test(name) || name === OS) problem = 'Use a name that starts with a letter, like A or J2.';
+  if (!NAME.test(name)) problem = 'Use a name that starts with a letter, like A or J2.';
+  else if (name === OS) problem = `"${OS}" is the name for the operating system's memory. Pick another name.`;
   else if (inUse) problem = `${name} is already in memory or waiting.`;
   else if (later) problem = `${name} arrives later in the job list. Pick another name.`;
   if (problem) {
