@@ -64,7 +64,7 @@ function badge(n, chosen) {
 export function renderMemory(container, { blocks, colors, checks = [], placed = [], pickable = null, onJob, onHole }) {
   const total = blocks.reduce((sum, b) => sum + b.size, 0);
   const barWidth = container.clientWidth || 800;
-  const bar = el('div', { class: 'memory-bar', role: 'group', 'aria-label': `Memory, ${total} in all` });
+  const bar = el('div', { class: 'memory-bar', role: 'group', 'aria-label': `Memory, ${total} KB in total` });
 
   blocks.forEach((b, i) => {
     const px = (b.size / total) * barWidth;
@@ -164,9 +164,9 @@ export function renderQuestion(container, { job, policyLabel, whenFull, onNoHole
 export function renderStats(dl, step, whenFull) {
   const s = step.stats;
   const rows = [
-    ['In use', `${s.inUse} of ${s.total}`],
-    ['Free', `${s.free} in ${holes(s.holeCount)}`],
-    ['Largest hole', String(s.largestHole)],
+    ['In use', `${s.inUse} of ${s.total} KB`],
+    ['Free', `${s.free} KB in ${holes(s.holeCount)}`],
+    ['Largest hole', `${s.largestHole} KB`],
     whenFull === 'wait'
       ? ['Waiting', step.waiting.length ? step.waiting.map((j) => `${j.name} (${j.size})`).join(', ') : 'none']
       : ['Removed so far', String(s.removedSoFar)],
@@ -213,10 +213,10 @@ export function renderCompare(table, { rows, currentId, whenFull }) {
     whenFull === 'wait'
       ? { head: 'Jobs that waited', value: (s) => s.waitedSoFar }
       : { head: 'Jobs removed', value: (s) => s.removedSoFar },
-    { head: 'Free', value: (s) => s.free },
+    { head: 'Free (KB)', value: (s) => s.free },
     { head: 'Holes', value: (s) => s.holeCount },
     // With no holes there is no largest hole, and 0 would read as the worst result.
-    { head: 'Largest hole', value: (s) => (s.holeCount > 0 ? s.largestHole : '–') },
+    { head: 'Largest hole (KB)', value: (s) => (s.holeCount > 0 ? s.largestHole : '–') },
   ];
   const finals = new Map(rows.map((r) => [r.id, lastOf(r.result.steps).stats]));
   const best = finals.size < 2 ? null : Math.min(...[...finals.values()].map(columns[0].value));

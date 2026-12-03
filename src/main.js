@@ -44,6 +44,8 @@ function compute() {
   const policy = state.policyId === 'manual' ? MANUAL : POLICIES[state.policyId];
   const result = simulate({ ...base, policy, choices });
   const compare = Object.entries(POLICIES).map(([id, p]) => ({ id, label: p.label, result: simulate({ ...base, policy: p }) }));
+  // Your own picks get a row once every job has been placed.
+  if (state.policyId === 'manual' && !result.pending) compare.push({ id: 'manual', label: 'Your picks', result });
   return { events, errors, result, compare, colors: colorMap(events) };
 }
 

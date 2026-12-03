@@ -124,7 +124,7 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
         removedNow++;
         removedTotal++;
         notes.push(removedNow > 1 ? `Still no hole fits, so ${oldest} (${size}), now the oldest, is removed.`
-          : free >= job.size ? `No hole fits, though ${free} is free in all, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.`
+          : free >= job.size ? `No hole fits, though ${free} KB is free in total, so the oldest job, ${oldest} (${size}), is removed. This is external fragmentation.`
           : `No hole fits, so the oldest job, ${oldest} (${size}), is removed.`);
         ({ at, trace } = decide(job, k, { title, notes }));
       }
@@ -133,8 +133,8 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
       waiting.push(job);
       everWaited.add(job.name);
       const { free } = summarize(blocks);
-      const outcome = free >= job.size ? `${job.name} has to wait: ${free} is free in all, but no single hole is ${job.size} or bigger. This is external fragmentation.`
-        : `${job.name} has to wait: only ${free} is free.`;
+      const outcome = free >= job.size ? `${job.name} has to wait: ${free} KB is free in total, but no single hole is ${job.size} or bigger. This is external fragmentation.`
+        : `${job.name} has to wait: only ${free} KB is free.`;
       snapshot(event, title, notes, trace, { removedNow, outcome: [outcome] });
       return;
     }
@@ -203,6 +203,6 @@ export function simulate({ memorySize, reserved = 0, policy, whenFull = 'wait', 
 
 function startNote(size, reserved) {
   return reserved > 0
-    ? `Memory has ${size} in all. The OS keeps ${reserved === 1 ? 'address 0' : `addresses 0 to ${reserved - 1}`}, and the rest is one free hole.`
-    : `Memory has ${size} in all, and all of it is one free hole.`;
+    ? `Memory has ${size} KB in total. The OS keeps ${reserved === 1 ? 'address 0' : `addresses 0 to ${reserved - 1}`}, and the rest is one free hole.`
+    : `Memory has ${size} KB in total, and all of it is one free hole.`;
 }

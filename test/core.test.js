@@ -144,12 +144,12 @@ test('finish lines do not use up automatic names', () => {
   assert.deepEqual(events.map((e) => e.name), ['A', 'B', 'A', 'C']);
 });
 
-test('a job that fits nowhere with enough free in all is called external fragmentation', () => {
+test('a job that fits nowhere with enough free in total is called external fragmentation', () => {
   const wait = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.first, whenFull: 'wait', events: parseWorkload('A 30\nB 30\nC 30\nA done\nC done\nD 40').events });
-  assert.match(wait.steps.at(-1).outcome[0], /60 is free in all.*This is external fragmentation\.$/);
+  assert.match(wait.steps.at(-1).outcome[0], /60 KB is free in total.*This is external fragmentation\.$/);
   const { events } = parseWorkload('A 20\nB 20\nC 20\nD 20\nE 10\nB done\nD done\nF 30');
   const remove = simulate({ memorySize: 100, reserved: 10, policy: POLICIES.first, whenFull: 'remove-oldest', events });
-  assert.equal(remove.steps.at(-1).notes[0], 'No hole fits, though 40 is free in all, so the oldest job, A (20), is removed. This is external fragmentation.');
+  assert.equal(remove.steps.at(-1).notes[0], 'No hole fits, though 40 KB is free in total, so the oldest job, A (20), is removed. This is external fragmentation.');
 });
 
 test('next fit says which hole its search starts with', () => {
